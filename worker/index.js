@@ -206,6 +206,19 @@ export async function handleApi(request, env) {
           .bind(key, saved.region, JSON.stringify(saved), saved.updatedAt).run();
         return json({ ok: true, reason: saved });
       }
+      if (request.method === "DELETE") {
+        const input = await body(request);
+        const key = String(input.key || "").trim();
+        if (!key) return json({ error: "Select a saved reason to delete." }, 400);
+        const existing = await env.DB.prepare("SELECT region,reason_json FROM red_flag_reasons WHERE flag_key=?").bind(key).first();
+        if (!existing) return json({ error: "This saved reason no longer exists." }, 404);
+        const saved = JSON.parse(existing.reason_json);
+        if (!isAdmin && (user.region !== "All" && existing.region !== user.region || saved.submittedBy !== user.email)) {
+          return json({ error: "You can only delete reasons you submitted in your assigned region. Ask an admin for help." }, 403);
+        }
+        await env.DB.prepare("DELETE FROM red_flag_reasons WHERE flag_key=?").bind(key).run();
+        return json({ ok: true, deletedKey: key });
+      }
       return json({ error: "Method not allowed." }, 405);
     }
     return json({ error: "Not found." }, 404);
