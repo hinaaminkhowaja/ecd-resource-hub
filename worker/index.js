@@ -213,8 +213,8 @@ export async function handleApi(request, env) {
         const existing = await env.DB.prepare("SELECT region,reason_json FROM red_flag_reasons WHERE flag_key=?").bind(key).first();
         if (!existing) return json({ error: "This saved reason no longer exists." }, 404);
         const saved = JSON.parse(existing.reason_json);
-        if (!isAdmin && (user.region !== "All" && existing.region !== user.region || saved.submittedBy !== user.email)) {
-          return json({ error: "You can only delete reasons you submitted in your assigned region. Ask an admin for help." }, 403);
+        if (!isAdmin && user.region !== "All" && existing.region !== user.region) {
+          return json({ error: "You can only delete reasons in your assigned region." }, 403);
         }
         await env.DB.prepare("DELETE FROM red_flag_reasons WHERE flag_key=?").bind(key).run();
         return json({ ok: true, deletedKey: key });
