@@ -76,3 +76,23 @@
   .rf-print-report th{background:#e9edf0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   @page{size:landscape;margin:12mm}
 }
+
+.rf-downloads .rf-saved-count{display:grid;gap:3px;justify-items:start;border:0;background:transparent;padding:0;color:#244b3b;text-align:left;font-size:13px;font-weight:900;cursor:pointer}
+.rf-downloads .rf-saved-count span{color:#587466;font-size:11px;font-weight:600}
+.rf-saved-manager{display:grid;gap:13px;padding:15px;border:1px solid #cbd9cf;border-radius:12px;background:#f8faf8}
+.rf-saved-manager-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.rf-saved-manager-heading>div{display:grid;gap:3px}.rf-saved-manager-heading b{color:#244b3b;font-size:14px}.rf-saved-manager-heading span{color:#718076;font-size:11px}
+.rf-saved-manager-heading>button{border:1px solid #cbd9cf;border-radius:7px;background:#fff;padding:7px 10px;color:#435c4b;font-size:11px;font-weight:700;cursor:pointer}
+.rf-saved-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:9px}
+.rf-saved-filters label,.rf-saved-select-label{display:grid;gap:5px;color:#53665a;font-size:11px;font-weight:800}
+.rf-saved-filters input,.rf-saved-filters select,.rf-saved-select-label select{box-sizing:border-box;width:100%;min-width:0;border:1px solid #cbd8ce;border-radius:7px;background:#fff;padding:9px 10px;color:#293e30;font:500 12px 'DM Sans',sans-serif}
+.rf-saved-select-label{max-width:100%}
+.rf-saved-selected{display:grid;gap:7px;padding:12px;border:1px solid #cbd9cf;border-radius:9px;background:#fff}
+.rf-saved-selected>div:first-child{display:grid;gap:3px}.rf-saved-selected>div:first-child b{color:#244b3b;font-size:14px}.rf-saved-selected>div:first-child span,.rf-saved-selected small{color:#718076;font-size:10px}
+.rf-saved-selected p{margin:0;color:#354b3b;font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.rf-saved-selected-actions{display:flex;flex-wrap:wrap;gap:8px}
+.rf-saved-selected-actions button,.rf-inline-delete{border:1px solid #315f46;border-radius:7px;background:#315f46;color:#fff;padding:8px 11px;font-size:11px;font-weight:800;cursor:pointer}
+.rf-saved-selected-actions button.is-delete,.rf-inline-delete{border-color:#b64a42;background:#fff;color:#a13d36}
+.rf-inline-delete{padding:4px 7px;font-size:10px}
+.rf-saved-empty{margin:0;color:#718076;font-size:12px}
+@media(max-width:560px){.rf-saved-manager{padding:11px}.rf-saved-manager-heading{align-items:flex-start}}
