@@ -73,6 +73,13 @@ export default function RedFlagsView({ records, user }) {
   const [reasons, setReasons] = useState({});
   const [reasonDrafts, setReasonDrafts] = useState({});
   const [saveMessage, setSaveMessage] = useState('');
+  const [savedReasonsOpen, setSavedReasonsOpen] = useState(false);
+  const [savedRegionFilter, setSavedRegionFilter] = useState('');
+  const [savedBoardFilter, setSavedBoardFilter] = useState('');
+  const [savedViewFilter, setSavedViewFilter] = useState('');
+  const [savedSearch, setSavedSearch] = useState('');
+  const [selectedSavedKey, setSelectedSavedKey] = useState('');
+  const [jumpToRec, setJumpToRec] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -122,6 +129,44 @@ export default function RedFlagsView({ records, user }) {
     } catch (error) { setSaveMessage(error.message || 'Could not save the reason.'); }
   }
 
+  async function deleteReason(key) {
+    const saved = reasons[key];
+    if (!saved) return;
+    if (!window.confirm(`Delete the saved reason for ${saved.recName || saved.recCode || 'this REC'}? This cannot be undone.`)) return;
+    setSaveMessage('Deleting saved reason…');
+    try {
+      const response = await fetch('/api/red-flags', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not delete the saved reason.');
+      setReasons((current) => { const next = { ...current }; delete next[key]; return next; });
+      setReasonDrafts((current) => { const next = { ...current }; delete next[key]; return next; });
+      setSelectedSavedKey((current) => current === key ? '' : current);
+      setSaveMessage('Saved reason deleted.');
+    } catch (error) {
+      setSaveMessage(error.message || 'Could not delete the saved reason.');
+    }
+  }
+
+  function viewSavedReason(item) {
+    setView(item.view || 'quarter');
+    setRegion(item.region || '');
+    setLocalBoard(item.localBoard || '');
+    setGroup('');
+    setSavedReasonsOpen(false);
+    setJumpToRec(String(item.recCode || ''));
+  }
+
+  useEffect(() => {
+    if (!jumpToRec) return;
+    const target = document.getElementById('rf-rec-' + encodeURIComponent(jumpToRec));
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    else setSaveMessage('This saved reason is available in Saved reasons, but its REC is not currently flagged by the selected variance rules.');
+  }, [jumpToRec, entries]);
+
   const localBoardsForFilter = useMemo(() => [...new Set(records.filter((r) => !region || r.region === region).map((r) => r.localBoard || 'Unassigned'))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })), [records, region]);
   const scoped = useMemo(() => records.filter((r) => (!region || r.region === region) && (!localBoard || (r.localBoard || 'Unassigned') === localBoard) && classMatches(group, r.className)), [records, region, localBoard, group]);
   const prevEntries = useMemo(() => buildPrevious(scoped, threshold), [scoped, threshold]);
@@ -159,6 +204,16 @@ export default function RedFlagsView({ records, user }) {
   const worst = regions.map((rg) => [rg, (byRegion[rg] || []).reduce((a, rec) => a + rec.totalDrop, 0)]).sort((a, b) => b[1] - a[1])[0];
   const noPrev = view === 'previous' && group === 'Ibtida';
   const reasonRows = Object.entries(reasons).map(([key, value]) => ({ key, ...value, view: value.view || key.split('::')[0] })).sort((a,b)=>String(a.region||'').localeCompare(String(b.region||'')) || String(a.recName||'').localeCompare(String(b.recName||'')));
+  const savedRegionOptions = [...new Set(reasonRows.map((item) => item.region).filter(Boolean))].sort();
+  const savedBoardOptions = [...new Set(reasonRows.filter((item) => !savedRegionFilter || item.region === savedRegionFilter).map((item) => item.localBoard || 'Unassigned'))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
+  const filteredSavedReasons = reasonRows.filter((item) => {
+    const search = savedSearch.trim().toLowerCase();
+    return (!savedRegionFilter || item.region === savedRegionFilter)
+      && (!savedBoardFilter || (item.localBoard || 'Unassigned') === savedBoardFilter)
+      && (!savedViewFilter || item.view === savedViewFilter)
+      && (!search || [item.recName,item.recCode,item.reason,item.region,item.localBoard,item.name,item.designation].join(' ').toLowerCase().includes(search));
+  });
+  const selectedSavedReason = filteredSavedReasons.find((item) => item.key === selectedSavedKey) || reasonRows.find((item) => item.key === selectedSavedKey);
   function downloadReasonsExcel() {
     const rows = reasonRows.map((item) => ({ Region:item.region||'', 'Local Board':item.localBoard||'', REC:item.recName||item.recCode||'', 'REC Code':item.recCode||'', 'Assessment View':item.view==='previous'?'Previous class gaps':'Quarter gaps', Classes:Array.isArray(item.classes)?item.classes.join(', '):'', Reason:item.reason||'', 'Added by':item.name||'', Designation:item.designation||'', 'User email':item.submittedBy||'', 'Last updated':item.updatedAt?new Date(item.updatedAt).toLocaleString():'' }));
     const sheet=XLSX.utils.json_to_sheet(rows.length?rows:[{Message:'No reasons have been saved yet.'}]);
@@ -168,7 +223,28 @@ export default function RedFlagsView({ records, user }) {
   }
 
   return <div className="rf">
-    <div className="rf-downloads"><div><b>Saved reasons: {reasonRows.length}</b><span>{user?.role === 'ADMIN' ? 'All regions' : user?.region?.replace(/_\d+$/,'')}</span></div><button type="button" onClick={downloadReasonsExcel}><FileSpreadsheet size={16}/>Download Excel</button><button type="button" onClick={()=>window.print()}><Printer size={16}/>Download PDF</button></div>
+    <div className="rf-downloads"><div><button type="button" className="rf-saved-count" aria-expanded={savedReasonsOpen} onClick={() => setSavedReasonsOpen((open) => !open)}>Saved reasons: {reasonRows.length} <span>{savedReasonsOpen ? 'Hide saved reasons ↑' : 'View / filter saved reasons ↓'}</span></button><span>{user?.role === 'ADMIN' ? 'All regions' : user?.region?.replace(/_\d+$/,'')}</span></div><button type="button" onClick={downloadReasonsExcel}><FileSpreadsheet size={16}/>Download Excel</button><button type="button" onClick={()=>window.print()}><Printer size={16}/>Download PDF</button></div>
+    {savedReasonsOpen && <section className="rf-saved-manager">
+      <div className="rf-saved-manager-heading"><div><b>Saved variance reasons</b><span>{filteredSavedReasons.length} of {reasonRows.length} saved reasons</span></div><button type="button" onClick={() => setSavedReasonsOpen(false)}>Close</button></div>
+      <div className="rf-saved-filters">
+        <label>Region<select value={savedRegionFilter} onChange={(event) => { setSavedRegionFilter(event.target.value); setSavedBoardFilter(''); setSelectedSavedKey(''); }}><option value="">All regions</option>{savedRegionOptions.map((item) => <option key={item} value={item}>{regionName(item)}</option>)}</select></label>
+        <label>Local Board<select value={savedBoardFilter} onChange={(event) => { setSavedBoardFilter(event.target.value); setSelectedSavedKey(''); }}><option value="">All local boards</option>{savedBoardOptions.map((item) => <option key={item} value={item}>{item === 'Unassigned' ? 'Not specified' : item}</option>)}</select></label>
+        <label>Assessment view<select value={savedViewFilter} onChange={(event) => { setSavedViewFilter(event.target.value); setSelectedSavedKey(''); }}><option value="">All views</option><option value="previous">Previous class gaps</option><option value="quarter">Quarter gaps</option></select></label>
+        <label>Search saved reasons<input value={savedSearch} onChange={(event) => { setSavedSearch(event.target.value); setSelectedSavedKey(''); }} placeholder="Search REC, reason, name…" /></label>
+      </div>
+      <label className="rf-saved-select-label">Select a saved reason
+        <select value={selectedSavedReason ? selectedSavedReason.key : ''} onChange={(event) => setSelectedSavedKey(event.target.value)}>
+          <option value="">Choose a saved reason…</option>
+          {filteredSavedReasons.map((item) => <option key={item.key} value={item.key}>{item.recName || item.recCode} · {regionName(item.region || '')} · {item.view === 'previous' ? 'Previous class gaps' : 'Quarter gaps'}</option>)}
+        </select>
+      </label>
+      {selectedSavedReason ? <div className="rf-saved-selected">
+        <div><b>{selectedSavedReason.recName || selectedSavedReason.recCode}</b><span>{regionName(selectedSavedReason.region || '')} · {selectedSavedReason.localBoard || 'Local Board not specified'} · {selectedSavedReason.view === 'previous' ? 'Previous class gaps' : 'Quarter gaps'}</span></div>
+        <p>{selectedSavedReason.reason || 'No reason text recorded.'}</p>
+        <small>Added by {selectedSavedReason.name || '—'} · {selectedSavedReason.designation || '—'} · {selectedSavedReason.updatedAt ? new Date(selectedSavedReason.updatedAt).toLocaleString() : ''}</small>
+        <div className="rf-saved-selected-actions"><button type="button" onClick={() => viewSavedReason(selectedSavedReason)}>View REC in red flags</button><button type="button" className="is-delete" onClick={() => deleteReason(selectedSavedReason.key)}>Delete reason</button></div>
+      </div> : <p className="rf-saved-empty">{reasonRows.length ? 'Choose a saved reason above to view it, open its REC record, or delete it.' : 'No reasons have been saved yet.'}</p>}
+    </section>}
     <div className="rf-views" role="group" aria-label="Red flag view">
       <button type="button" className={view === 'previous' ? 'active' : ''} onClick={() => setView('previous')}><b>Previous class gaps</b><span>{prevEntries.length.toLocaleString()} RECs flagged</span></button>
       <button type="button" className={view === 'quarter' ? 'active' : ''} onClick={() => setView('quarter')}><b>Quarter gaps</b><span>{quarterEntries.length.toLocaleString()} RECs flagged</span></button>
@@ -215,7 +291,7 @@ export default function RedFlagsView({ records, user }) {
             const reasonKey = [view, rec.recCode, 'REC'].join('::');
             const savedReason = reasons[reasonKey];
             const previousClassReasons = rec.variances.map((e) => ({ className: e.r.className, detail: reasons[[view, e.r.recCode, e.r.classCode || e.r.className].join('::')] })).filter((item) => item.detail);
-            return <li key={rec.recCode} className={rec.zero ? 'is-critical' : ''}>
+            return <li id={'rf-rec-' + encodeURIComponent(String(rec.recCode))} key={rec.recCode} className={rec.zero ? 'is-critical' : ''}>
               <span className="rf-rank">{i + 1}</span>
               <div className="rf-main">
                 <div className="rf-title"><b>{rec.recName}</b>{rec.zero && <span className="ra-badge is-zero">Zero Q4</span>}</div>
@@ -236,7 +312,7 @@ export default function RedFlagsView({ records, user }) {
               <div className="rf-reason-area">
                 {previousClassReasons.map((item) => <div className="rf-reason-saved rf-legacy-reason" key={item.className}><div className="rf-reason-heading"><span>Existing reason · {item.className}</span></div><p>{item.detail.reason}</p><small>Added by <b>{item.detail.name}</b> · {item.detail.designation}</small></div>)}
                 {savedReason && <div className="rf-reason-saved">
-                  <div className="rf-reason-heading"><span>REC reason / context</span><span>Recorded</span></div>
+                  <div className="rf-reason-heading"><span>REC reason / context</span><button type="button" className="rf-inline-delete" onClick={() => deleteReason(reasonKey)}>Delete saved reason</button></div>
                   <p>{savedReason.reason}</p>
                   <small>Added by <b>{savedReason.name}</b> · {savedReason.designation}</small>
                 </div>}
