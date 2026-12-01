@@ -160,18 +160,18 @@ export default function RedFlagsView({ records, user }) {
     setJumpToRec(String(item.recCode || ''));
   }
 
+  const localBoardsForFilter = useMemo(() => [...new Set(records.filter((r) => !region || r.region === region).map((r) => r.localBoard || 'Unassigned'))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })), [records, region]);
+  const scoped = useMemo(() => records.filter((r) => (!region || r.region === region) && (!localBoard || (r.localBoard || 'Unassigned') === localBoard) && classMatches(group, r.className)), [records, region, localBoard, group]);
+  const prevEntries = useMemo(() => buildPrevious(scoped, threshold), [scoped, threshold]);
+  const quarterEntries = useMemo(() => buildQuarter(scoped, threshold), [scoped, threshold]);
+  const entries = view === 'previous' ? prevEntries : quarterEntries;
+
   useEffect(() => {
     if (!jumpToRec) return;
     const target = document.getElementById('rf-rec-' + encodeURIComponent(jumpToRec));
     if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
     else setSaveMessage('This saved reason is available in Saved reasons, but its REC is not currently flagged by the selected variance rules.');
   }, [jumpToRec, entries]);
-
-  const localBoardsForFilter = useMemo(() => [...new Set(records.filter((r) => !region || r.region === region).map((r) => r.localBoard || 'Unassigned'))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })), [records, region]);
-  const scoped = useMemo(() => records.filter((r) => (!region || r.region === region) && (!localBoard || (r.localBoard || 'Unassigned') === localBoard) && classMatches(group, r.className)), [records, region, localBoard, group]);
-  const prevEntries = useMemo(() => buildPrevious(scoped, threshold), [scoped, threshold]);
-  const quarterEntries = useMemo(() => buildQuarter(scoped, threshold), [scoped, threshold]);
-  const entries = view === 'previous' ? prevEntries : quarterEntries;
 
   const regions = useMemo(() => {
     const present = [...new Set(records.map((r) => r.region))];
