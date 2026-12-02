@@ -10,6 +10,7 @@ const panelOptions = [
   ['materials', 'Materials Bank'],
   ['requests', 'Request Materials'],
   ['receipts', 'Delivery Receipts'],
+  ['kgii-assessment', 'KG II Assessment App'],
 ];
 const defaultPanels = ['access'];
 
