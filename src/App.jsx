@@ -145,6 +145,7 @@ function App({ user, onLogout }) {
     { id: 'materials', title: 'Materials Bank', description: 'Browse curriculum, activity books, plans, kits, and furniture.', icon: LibraryBig },
     { id: 'requests', title: 'Request Materials', description: 'Create and track requirement tickets for needed resources.', icon: Boxes },
     { id: 'receipts', title: 'Delivery Receipts', description: 'Record dispatches and acknowledgements through all four stages.', icon: FileText },
+    { id: 'kgii-assessment', title: 'KG II Assessment App', description: 'Open the original KG II student and teacher assessment application.', icon: Activity, externalUrl: 'https://kgii-assessment-app.pages.dev/' },
     ...(user?.role === 'ADMIN' ? [
       { id: 'users', title: 'User Accounts', description: 'Assign regional access to users by email address.', icon: UsersRound },
       { id: 'login-activity', title: 'Login Activity', description: 'Review user sign-ins, last login times, and access history.', icon: Activity },
@@ -288,7 +289,7 @@ function App({ user, onLogout }) {
           {panels.map((item) => {
             const Icon = item.icon;
             const count = item.id === 'materials' ? allResources.length : item.id === 'requests' ? requests.length : item.id === 'receipts' ? receipts.length : null;
-            return <button type="button" className={'panel-card panel-card-' + item.id} key={item.id} onClick={() => setPanel(item.id)}>
+            return <button type="button" className={'panel-card panel-card-' + item.id} key={item.id} onClick={() => item.externalUrl ? window.open(item.externalUrl, '_blank', 'noopener,noreferrer') : setPanel(item.id)}>
               <span className="panel-card-icon"><Icon size={23} /></span>
               <span className="panel-card-title">{item.title}</span>
               <span className="panel-card-description">{item.description}</span>
@@ -301,7 +302,7 @@ function App({ user, onLogout }) {
           <div className="panel-sidebar-label">WORK AREAS</div>
           {panels.map((item) => {
             const Icon = item.icon;
-            return <button type="button" key={item.id} className={'panel-nav-link ' + (panel === item.id ? 'active' : '')} aria-current={panel === item.id ? 'page' : undefined} onClick={() => setPanel(item.id)}>
+            return <button type="button" key={item.id} className={'panel-nav-link ' + (panel === item.id ? 'active' : '')} aria-current={panel === item.id ? 'page' : undefined} onClick={() => item.externalUrl ? window.open(item.externalUrl, '_blank', 'noopener,noreferrer') : setPanel(item.id)}>
               <Icon size={17} /><span>{item.title}</span>
             </button>;
           })}
