@@ -58,3 +58,19 @@
 .ra-table .ra-stack{width:100%;min-width:0}
 .ra-table svg{max-width:100%;height:auto}
 @media(max-width:760px){.ra-table{font-size:9px}.ra-table thead th,.ra-table tbody th,.ra-table tbody td{padding:5px 2px;font-size:9px}.ra-table thead th:first-child,.ra-table tbody th{width:18%}.ra-table thead th:nth-child(2){width:9%}}
+
+/* Local Board & Class Analysis */
+.ra-board-list{gap:18px}
+.ra-board-card{display:grid;gap:10px;padding:14px;border:1px solid #dfe7e1;border-radius:14px;background:#fff}
+.ra-board-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ra-board-heading h3{margin:0;color:#1f3a2c;font:700 17px Manrope,sans-serif}
+.ra-board-heading>div:first-child span{display:block;margin-top:3px;color:#718077;font-size:12px}
+.ra-board-total{display:grid;gap:2px;text-align:right}
+.ra-board-total small{color:#718077;font-size:11px}
+.ra-board-total b{color:#1f3a2c;font:700 21px Manrope,sans-serif}
+.ra-board-table{min-width:0}
+.ra-board-table thead th:first-child{width:14%}
+.ra-board-table thead th:nth-child(2){width:7%}
+.ra-board-table tbody th{width:14%}
+.ra-board-table tbody td{font-size:11px}
+@media(max-width:760px){.ra-board-card{padding:10px}.ra-board-heading h3{font-size:15px}.ra-board-total b{font-size:18px}}
