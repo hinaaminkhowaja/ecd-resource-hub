@@ -269,7 +269,7 @@ function App({ user, onLogout }) {
 
   return <div className="app-shell panel-app">
     <header className="panel-topbar">
-      <button type="button" className="brand panel-brand" onClick={() => setPanel(user?.role === 'ADMIN' ? 'home' : (user?.panels?.[0] || 'access'))>
+      <button type="button" className="brand panel-brand" onClick={() => setPanel(user?.role === 'ADMIN' ? 'home' : (user?.panels?.[0] || 'access'))}>
         <span className="brand-mark"><Sparkles size={20} /></span>
         <span><strong>ECED</strong><small>RESOURCE HUB</small></span>
       </button>
