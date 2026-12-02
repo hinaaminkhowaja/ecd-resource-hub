@@ -113,13 +113,21 @@ export function LocalBoardWiseView({ records }) {
 
   return <div className="ra ra-board-list">
     {boards.map((board) => {
-      const classes = ['Ibtida', 'Nursery', 'KG I', 'KG II'].map((className) => {
-        const rows = board.records.filter((record) => record.className === className);
-        if (!rows.length) return null;
+      const classOrder = ['Ibtida', 'Nursery', 'KG I', 'KG II'];
+      const classNames = [...new Set(board.records.map((record) => String(record.className || 'Class not specified').trim()))]
+        .sort((a, b) => {
+          const ai = classOrder.indexOf(a), bi = classOrder.indexOf(b);
+          if (ai < 0 && bi < 0) return a.localeCompare(b);
+          if (ai < 0) return 1;
+          if (bi < 0) return -1;
+          return ai - bi;
+        });
+      const classes = classNames.map((className) => {
+        const rows = board.records.filter((record) => String(record.className || 'Class not specified').trim() === className);
         const sum = (field) => sumOf(rows, field);
         const q1 = sum('q1'), q4 = sum('q4'), baseline = sum('enrollment2025');
         return { className, recs: new Set(rows.map((row) => row.recCode)).size, baseline, q1, q2: sum('q2'), q3: sum('q3'), q4, change: q1 !== null && q4 !== null ? q4 - q1 : null, baselineChange: q4 !== null && baseline !== null ? q4 - baseline : null };
-      }).filter(Boolean);
+      });
       const totals = ['enrollment2025', 'q1', 'q2', 'q3', 'q4'].map((field) => sumOf(board.records, field));
       const recCount = new Set(board.records.map((row) => row.recCode)).size;
       return <section className="ra-board-card" key={board.key}>
