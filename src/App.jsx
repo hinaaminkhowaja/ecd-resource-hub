@@ -760,6 +760,16 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
       <div className="classroom-filter-panel access-filters"><div className="classroom-location-selects"><label className="form-field">Region<select value={region} onChange={(event) => { setRegion(event.target.value); setLocalBoard(''); setRecName(''); setVisibleLimit(100); }}><option value="">All regions</option>{regions.map((value) => <option key={value}>{value}</option>)}</select></label><label className="form-field">Local Board<select value={localBoard} onChange={(event) => { setLocalBoard(event.target.value); setRecName(''); setVisibleLimit(100); }}><option value="">All local boards</option>{boardOptions.map((value) => <option key={value}>{value}</option>)}</select></label><label className="form-field">REC<select value={recName} onChange={(event) => { setRecName(event.target.value); setVisibleLimit(100); }}><option value="">All RECs</option>{recOptions.map((value) => <option key={value.recName}>{value.recName}</option>)}</select></label><label className="form-field">Class / group<select value={classFilter} onChange={(event) => { setClassFilter(event.target.value); setVisibleLimit(100); }}><option value="">All classes and groups</option>{CLASS_GROUPS.map((g) => <option key={g.label}>{g.label}</option>)}</select></label><label className="form-field">Search REC<input value={query} onChange={(event) => { setQuery(event.target.value); setVisibleLimit(100); }} placeholder="REC or board name" /></label></div></div>
       <RecWiseView records={filtered} />
       </>}
+      {section==='board-class' && <>
+        <div className="access-detail-heading"><div><span className="eyebrow">LOCAL BOARD-WISE DATA</span><h2>Quarterly enrolment by class</h2></div><span>{filteredBoards.length.toLocaleString()} matching REC and class records</span></div>
+        <div className="classroom-filter-panel access-filters"><div className="classroom-location-selects">
+          <label className="form-field">Region<select value={region} onChange={(event) => { setRegion(event.target.value); setLocalBoard(''); setVisibleLimit(100); }}><option value="">All regions</option>{regions.map((value) => <option key={value}>{value}</option>)}</select></label>
+          <label className="form-field">Local Board<select value={localBoard} onChange={(event) => { setLocalBoard(event.target.value); setVisibleLimit(100); }}><option value="">All local boards</option>{boardOptions.map((value) => <option key={value}>{value}</option>)}</select></label>
+          <label className="form-field">Class / group<select value={classFilter} onChange={(event) => { setClassFilter(event.target.value); setVisibleLimit(100); }}><option value="">All classes and groups</option>{CLASS_GROUPS.map((group) => <option key={group.label}>{group.label}</option>)}</select></label>
+          <label className="form-field">Search Local Board<input value={query} onChange={(event) => { setQuery(event.target.value); setVisibleLimit(100); }} placeholder="Local board or region" /></label>
+        </div></div>
+        <LocalBoardWiseView records={filteredBoards} />
+      </>}
     </>}
   </section>;
 }
