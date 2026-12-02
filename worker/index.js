@@ -143,7 +143,7 @@ export async function handleApi(request, env) {
 
     if (path === "/api/admin/users") {
       if (!isAdmin) return json({ error: "Admin access is required." }, 403);
-      const allowedPanels = ["classrooms", "access", "materials", "requests", "receipts"];
+      const allowedPanels = ["classrooms", "access", "materials", "requests", "receipts", "kgii-assessment"];
       const cleanPanels = value => [...new Set((Array.isArray(value) ? value : ["access"]).filter(panel => allowedPanels.includes(panel)))];
       if (request.method === "GET") {
         const { results } = await env.DB.prepare("SELECT id,email,region,panels,active,created_at AS createdAt FROM users WHERE role!='ADMIN' ORDER BY created_at DESC").all();
