@@ -9,7 +9,7 @@ import recDirectory from './data/recs.json';
 import ibtidaClassroomsEncoded from './data/ibtida-classrooms.json.gz.b64?raw';
 import accessEnrollmentEncoded from './data/access-enrollment.json.gz.b64?raw';
 import EnrolmentVisual from './EnrolmentVisual.jsx';
-import { RecWiseView, HistoryView, CLASS_GROUPS, classMatches } from './RecAnalysisViews.jsx';
+import { RecWiseView, LocalBoardWiseView, HistoryView, CLASS_GROUPS, classMatches } from './RecAnalysisViews.jsx';
 import RedFlagsView from './RedFlagsView.jsx';
 import AdminUsersView from './AdminUsersView.jsx';
 import LoginActivityView from './LoginActivityView.jsx';
@@ -587,6 +587,16 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
         && matchesSearch;
     });
   }, [records, region, localBoard, recName, classFilter, query]);
+  const filteredBoards = useMemo(() => {
+    const searchText = query.trim().toLowerCase();
+    return records.filter((record) => {
+      const matchesSearch = !searchText || (String(record.localBoard || '') + ' ' + String(record.region || '')).toLowerCase().includes(searchText);
+      return (!region || record.region === region)
+        && (!localBoard || record.localBoard === localBoard)
+        && classMatches(classFilter, record.className)
+        && matchesSearch;
+    });
+  }, [records, region, localBoard, classFilter, query]);
   const classGroups = [
     { label: 'Ibtida', classes: ['Ibtida'] },
     { label: 'Nursery', classes: ['Nursery'] },
@@ -650,6 +660,7 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
       <nav className="enrolment-section-tabs" aria-label="Enrolment management sections">
         <button type="button" className={section==='overview'?'active':''} onClick={()=>setSection('overview')}>Enrolment Overview</button>
         <button type="button" className={section==='rec-class'?'active':''} onClick={()=>setSection('rec-class')}>REC & Class Analysis</button>
+         <button type="button" className={section==='board-class'?'active':''} onClick={()=>setSection('board-class')}>Local Board & Class Analysis</button>
         <button type="button" className={section==='red-flags'?'active':''} onClick={()=>setSection('red-flags')}>Variance & Red Flags</button>
       </nav>
       {section==='overview' && <>
