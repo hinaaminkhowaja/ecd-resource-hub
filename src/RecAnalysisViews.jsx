@@ -97,6 +97,45 @@ export function RecWiseView({ records }) {
   </div>;
 }
 
+
+export function LocalBoardWiseView({ records }) {
+  const boards = useMemo(() => {
+    const grouped = new Map();
+    records.forEach((record) => {
+      const key = [record.region, record.localBoard].join('::');
+      if (!grouped.has(key)) grouped.set(key, { key, region: record.region, localBoard: record.localBoard, records: [] });
+      grouped.get(key).records.push(record);
+    });
+    return [...grouped.values()].sort((a, b) => String(a.region).localeCompare(String(b.region)) || String(a.localBoard).localeCompare(String(b.localBoard)));
+  }, [records]);
+
+  if (!boards.length) return <div className="empty-state"><b>No local boards match these filters</b><span>Change the region, local board, class or search and try again.</span></div>;
+
+  return <div className="ra ra-board-list">
+    {boards.map((board) => {
+      const classes = ['Ibtida', 'Nursery', 'KG I', 'KG II'].map((className) => {
+        const rows = board.records.filter((record) => record.className === className);
+        if (!rows.length) return null;
+        const sum = (field) => sumOf(rows, field);
+        const q1 = sum('q1'), q4 = sum('q4'), baseline = sum('enrollment2025');
+        return { className, recs: new Set(rows.map((row) => row.recCode)).size, baseline, q1, q2: sum('q2'), q3: sum('q3'), q4, change: q1 !== null && q4 !== null ? q4 - q1 : null, baselineChange: q4 !== null && baseline !== null ? q4 - baseline : null };
+      }).filter(Boolean);
+      const totals = ['enrollment2025', 'q1', 'q2', 'q3', 'q4'].map((field) => sumOf(board.records, field));
+      const recCount = new Set(board.records.map((row) => row.recCode)).size;
+      return <section className="ra-board-card" key={board.key}>
+        <div className="ra-board-heading"><div><h3>{board.localBoard}</h3><span>{board.region} · {recCount.toLocaleString()} RECs</span></div><div className="ra-board-total"><small>Q4 enrolment</small><b>{fmt(totals[4])}</b></div></div>
+        <div className="ra-wrap"><table className="ra-table ra-board-table">
+          <thead><tr><th>Class</th><th>RECs</th><th>2025 baseline</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>Q4 vs Q1</th><th>Q4 vs 2025</th><th>Trend</th></tr></thead>
+          <tbody>{classes.map((row) => <tr key={row.className}>
+            <th scope="row"><span className="ra-class">{row.className}</span></th><td>{row.recs.toLocaleString()}</td><td>{fmt(row.baseline)}</td><td>{fmt(row.q1)}</td><td>{fmt(row.q2)}</td><td>{fmt(row.q3)}</td><td><b>{fmt(row.q4)}</b></td><td className="ra-var">{withPct(row.change, row.q1)}</td><td className="ra-var">{withPct(row.baselineChange, row.baseline)}</td><td><Spark values={[row.q1,row.q2,row.q3,row.q4]} /></td>
+          </tr>)}</tbody>
+        </table></div>
+        <p className="ra-foot">Local Board total · 2025 baseline {fmt(totals[0])} · Q1 {fmt(totals[1])} · Q2 {fmt(totals[2])} · Q3 {fmt(totals[3])} · Q4 {fmt(totals[4])}</p>
+      </section>;
+    })}
+  </div>;
+}
+
 const ACCESS = [['Adequate', '#246e48'], ['Moderate', '#e0a526'], ['Low', '#e8793d'], ['NonAccess', '#be322d']];
 
 export function HistoryView({ rows }) {
