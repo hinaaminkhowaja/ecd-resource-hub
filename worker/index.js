@@ -26,9 +26,12 @@ async function currentUser(request, env) {
   const token = cookie(request, COOKIE);
   if (!token) return null;
   const row = await env.DB.prepare(
-    "SELECT u.id,u.email,u.role,u.region FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.active=1"
+    "SELECT u.id,u.email,u.role,u.region,u.panels FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.active=1"
   ).bind(await digest(token), Date.now()).first();
-  return row || null;
+  if (!row) return null;
+  let assignedPanels = [];
+  try { assignedPanels = JSON.parse(row.panels || '["access"]'); } catch { assignedPanels = ["access"]; }
+  return { ...row, panels: row.role === "ADMIN" ? ["*"] : (Array.isArray(assignedPanels) ? assignedPanels : ["access"]) };
 }
 async function requireUser(request, env) {
   const user = await currentUser(request, env);
@@ -68,7 +71,12 @@ export async function handleApi(request, env) {
     const input = await body(request);
     const email = String(input.email || "").trim().toLowerCase();
     if (!validEmail(email)) return json({ error: "Enter a valid email address." }, 400);
-    let user = await env.DB.prepare("SELECT id,email,role,region FROM users WHERE email=? AND active=1").bind(email).first();
+    let user = await env.DB.prepare("SELECT id,email,role,region,panels FROM users WHERE email=? AND active=1").bind(email).first();
+    if (user) {
+      let assignedPanels = [];
+      try { assignedPanels = JSON.parse(user.panels || '["access"]'); } catch { assignedPanels = ["access"]; }
+      user.panels = user.role === "ADMIN" ? ["*"] : (Array.isArray(assignedPanels) ? assignedPanels : ["access"]);
+    }
 
     // Bootstrap the first administrator using the ADMIN_EMAIL Worker secret.
     if (!user) {
@@ -135,20 +143,28 @@ export async function handleApi(request, env) {
 
     if (path === "/api/admin/users") {
       if (!isAdmin) return json({ error: "Admin access is required." }, 403);
+      const allowedPanels = ["classrooms", "access", "materials", "requests", "receipts"];
+      const cleanPanels = value => [...new Set((Array.isArray(value) ? value : ["access"]).filter(panel => allowedPanels.includes(panel)))];
       if (request.method === "GET") {
-        const { results } = await env.DB.prepare("SELECT id,email,region,active,created_at AS createdAt FROM users WHERE role!='ADMIN' ORDER BY created_at DESC").all();
-        return json({ users: results.map(u => ({ ...u, active: !!u.active })) });
+        const { results } = await env.DB.prepare("SELECT id,email,region,panels,active,created_at AS createdAt FROM users WHERE role!='ADMIN' ORDER BY created_at DESC").all();
+        return json({ users: results.map(u => {
+          let panels = [];
+          try { panels = JSON.parse(u.panels || '["access"]'); } catch { panels = ["access"]; }
+          return { ...u, panels: cleanPanels(panels), active: !!u.active };
+        }) });
       }
       if (request.method === "POST") {
         const input = await body(request);
         const email = String(input.email || "").trim().toLowerCase();
         const region = String(input.region || "").trim();
+        const panels = cleanPanels(input.panels);
         if (!validEmail(email)) return json({ error: "Enter a valid email address." }, 400);
         if (!region) return json({ error: "Select a region." }, 400);
+        if (!panels.length) return json({ error: "Assign at least one panel." }, 400);
         const exists = await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();
         if (exists) return json({ error: "This email already has an account." }, 409);
-        const user = { id: id(), email, region, active: true, createdAt: new Date().toISOString() };
-        await env.DB.prepare("INSERT INTO users(id,email,role,region,active,created_at) VALUES(?,?,'REGION',?,1,?)").bind(user.id,email,region,user.createdAt).run();
+        const user = { id: id(), email, region, panels, active: true, createdAt: new Date().toISOString() };
+        await env.DB.prepare("INSERT INTO users(id,email,role,region,panels,active,created_at) VALUES(?,?,'REGION',?,?,1,?)").bind(user.id,email,region,JSON.stringify(panels),user.createdAt).run();
         return json({ user });
       }
       if (request.method === "PATCH") {
@@ -156,6 +172,11 @@ export async function handleApi(request, env) {
         const target = await env.DB.prepare("SELECT id FROM users WHERE id=? AND role='REGION'").bind(String(input.id || "")).first();
         if (!target) return json({ error: "User not found." }, 404);
         if (input.region) await env.DB.prepare("UPDATE users SET region=? WHERE id=?").bind(String(input.region).trim(), target.id).run();
+        if (Array.isArray(input.panels)) {
+          const panels = cleanPanels(input.panels);
+          if (!panels.length) return json({ error: "Assign at least one panel." }, 400);
+          await env.DB.prepare("UPDATE users SET panels=? WHERE id=?").bind(JSON.stringify(panels), target.id).run();
+        }
         if (typeof input.active === "boolean") await env.DB.prepare("UPDATE users SET active=? WHERE id=?").bind(input.active ? 1 : 0, target.id).run();
         return json({ ok: true });
       }
