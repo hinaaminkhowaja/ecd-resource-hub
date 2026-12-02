@@ -1,0 +1,1 @@
+ALTER TABLE users ADD COLUMN panels TEXT NOT NULL DEFAULT '["access"]';
