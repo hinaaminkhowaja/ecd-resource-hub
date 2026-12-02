@@ -127,7 +127,7 @@ function App({ user, onLogout }) {
   const [requests, setRequests] = useState(() => readLocalList('ecd-resource-hub.requests'));
   const [ibtidaClassroomRecords, setIbtidaClassroomRecords] = useState([]);
   const [accessEnrollmentData, setAccessEnrollmentData] = useState(null);
-  const [panel, setPanel] = useState(user?.role === 'ADMIN' ? 'home' : 'access');
+  const [panel, setPanel] = useState(user?.role === 'ADMIN' ? 'home' : (user?.panels?.[0] || 'access'));
   const [active, setActive] = useState('All resources');
   const [query, setQuery] = useState('');
   const [format, setFormat] = useState('All formats');
@@ -149,7 +149,7 @@ function App({ user, onLogout }) {
       { id: 'users', title: 'User Accounts', description: 'Assign regional access to users by email address.', icon: UsersRound },
       { id: 'login-activity', title: 'Login Activity', description: 'Review user sign-ins, last login times, and access history.', icon: Activity },
     ] : []),
-  ].filter((item) => user?.role === 'ADMIN' || item.id === 'access');
+  ].filter((item) => user?.role === 'ADMIN' || (user?.panels || ['access']).includes(item.id));
   const currentPanel = panels.find((item) => item.id === panel);
 
   useEffect(() => {
@@ -269,7 +269,7 @@ function App({ user, onLogout }) {
 
   return <div className="app-shell panel-app">
     <header className="panel-topbar">
-      <button type="button" className="brand panel-brand" onClick={() => setPanel(user?.role === 'ADMIN' ? 'home' : 'access')}>
+      <button type="button" className="brand panel-brand" onClick={() => setPanel(user?.role === 'ADMIN' ? 'home' : (user?.panels?.[0] || 'access'))>
         <span className="brand-mark"><Sparkles size={20} /></span>
         <span><strong>ECED</strong><small>RESOURCE HUB</small></span>
       </button>
