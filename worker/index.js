@@ -271,6 +271,7 @@ export async function handleApi(request, env) {
           if (![2,3].includes(Number(receipt.stage)) || Number(receipt.stage) < Number(existing.stage || 1)) return json({ error: "Regional users can only confirm regional receipt and REC dispatch stages." }, 403);
           if (Number(receipt.regionReceivedQuantity) > Number(existing.headOfficeDispatchQuantity)) return json({ error: "Regional receipt quantity cannot exceed the Head Office dispatch." }, 400);
           if (Number(receipt.stage) === 2) {
+            if (existing.regionReceivedByEmail && existing.regionReceivedByEmail !== user.email) return json({ error: "Only the regional staff member who recorded receipt can update this Stage 2 confirmation." }, 403);
             const receivedQuantity = Number(receipt.regionReceivedQuantity);
             if (!Number.isInteger(receivedQuantity) || receivedQuantity < 0 || receivedQuantity > Number(existing.headOfficeDispatchQuantity) || !/^\d{4}-\d{2}-\d{2}$/.test(String(receipt.regionReceivedDate || "")) || !String(receipt.regionReceivedBy || "").trim() || !/^\d{4}-\d{2}-\d{2}$/.test(String(receipt.regionDispatchDeadline || ""))) return json({ error: "Enter a valid received quantity, date, recipient and REC dispatch deadline." }, 400);
             authorizedReceipt = {
@@ -286,7 +287,11 @@ export async function handleApi(request, env) {
             } else authorizedReceipt.stage1Discrepancy = null;
           }
           if (Number(receipt.stage) === 3) {
-            const dispatches = (Array.isArray(receipt.recDispatches) ? receipt.recDispatches : []).map(item => ({ ...item, regionDispatchedByEmail: user.email }));
+            const previousDispatches = Array.isArray(existing.recDispatches) ? existing.recDispatches : [];
+            const dispatches = (Array.isArray(receipt.recDispatches) ? receipt.recDispatches : []).map(item => {
+              const previous = previousDispatches.find(saved => saved.id === item.id);
+              return { ...item, regionDispatchedByEmail: previous?.regionDispatchedByEmail || user.email };
+            });
             const total = dispatches.reduce((sum, item) => sum + Number(item.forwardedQuantity || 0), 0);
             if (!dispatches.length || dispatches.some(item => !item.id || !item.publicToken || !item.recName || !item.localBoard || !item.regionDispatchedBy || !/^\d{4}-\d{2}-\d{2}$/.test(String(item.recDispatchDate || "")) || !/^\d{4}-\d{2}-\d{2}$/.test(String(item.recReceiptDeadline || "")) || !Number.isInteger(Number(item.forwardedQuantity)) || Number(item.forwardedQuantity) < 1) || new Set(dispatches.map(item => item.publicToken)).size !== dispatches.length || total > Number(existing.regionReceivedQuantity)) return json({ error: "REC dispatch details and quantities must be valid and cannot exceed confirmed regional stock." }, 400);
             const physicalRemaining = Number(receipt.physicalRemainingQuantity);
