@@ -17,3 +17,6 @@
 
 
 .calendar-reminder-button{display:inline-flex;align-items:center;gap:5px;margin-top:5px;padding:5px 8px;border:1px solid #bfd2e7;border-radius:7px;background:#fff;color:#315c83;font-size:10px;font-weight:700;cursor:pointer}.calendar-reminder-button:hover{background:#edf5ff}@media print{.calendar-reminder-button{display:none!important}}
+
+
+.receipt-discrepancy{display:grid;gap:5px;padding:12px 14px;border:1px solid #e7a49a;border-left:4px solid #bd493b;border-radius:10px;background:#fff4f1;color:#7c2e25;font-size:12px}.receipt-discrepancy b{font-size:13px}.receipt-discrepancy-label{color:#a83227;font-size:11px}.receipt-public-link{flex-wrap:wrap}.receipt-public-link>span{flex:1 1 100%}.receipt-public-link>strong{font-size:11px}
