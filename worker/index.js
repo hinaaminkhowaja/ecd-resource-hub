@@ -287,8 +287,13 @@ export async function handleApi(request, env) {
           }
           if (Number(receipt.stage) === 3) {
             const previousDispatches = Array.isArray(existing.recDispatches) ? existing.recDispatches : [];
-            const dispatches = (Array.isArray(receipt.recDispatches) ? receipt.recDispatches : []).map(item => {
+            const submittedDispatches = Array.isArray(receipt.recDispatches) ? receipt.recDispatches : [];
+            const submittedIds = new Set(submittedDispatches.map(item => item.id));
+            if (previousDispatches.some(item => !submittedIds.has(item.id))) return json({ error: "Previously saved REC dispatches cannot be removed from the stock ledger." }, 409);
+            const dispatches = submittedDispatches.map(item => {
               const previous = previousDispatches.find(saved => saved.id === item.id);
+              if (previous?.recAcknowledgement) return previous;
+              if (previous?.regionDispatchedByEmail && previous.regionDispatchedByEmail !== user.email) return previous;
               return { ...item, regionDispatchedByEmail: previous?.regionDispatchedByEmail || user.email };
             });
             const total = dispatches.reduce((sum, item) => sum + Number(item.forwardedQuantity || 0), 0);
