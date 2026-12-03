@@ -1302,8 +1302,11 @@ function ReceiptDialog({ initial, onClose, onSave }) {
       ? 'Total REC dispatches cannot exceed the quantity received by the regional office.'
       : stage === 2 && (form.physicalRemainingQuantity === '' || !Number.isInteger(Number(form.physicalRemainingQuantity)) || Number(form.physicalRemainingQuantity) < 0)
         ? 'Enter the physical quantity remaining at the regional office.'
-        : stage === 2 && allocations.some((item) => !item.localBoard || !item.recName || !item.recDispatchDate || !Number.isInteger(Number(item.forwardedQuantity)) || Number(item.forwardedQuantity) < 1 || !item.regionDispatchedBy || !item.recReceiptDeadline)
-        ? 'Complete every REC dispatch row, including quantity, sender and deadline.' : '';
+        : stage === 2 && allocations.some((item) => {
+        const hasAnyDetails = Boolean(item.localBoard || item.recName || item.forwardedQuantity !== '' || item.regionDispatchedBy || item.recReceiptDeadline);
+        return hasAnyDetails && (!item.localBoard || !item.recName || !item.recDispatchDate || !Number.isInteger(Number(item.forwardedQuantity)) || Number(item.forwardedQuantity) < 1 || !item.regionDispatchedBy || !item.recReceiptDeadline);
+      })
+        ? 'Complete or remove each REC row that you have started. Empty rows can be left for later.' : '';
 
   function update(field, value) { setForm((current) => ({ ...current, [field]: value })); }
   function updateAllocation(id, field, value) {
@@ -1323,7 +1326,11 @@ function ReceiptDialog({ initial, onClose, onSave }) {
       } : null;
     }
     if (stage === 2) {
-      next.recDispatches = allocations.map((item) => ({ ...item, forwardedQuantity: Number(item.forwardedQuantity), recAcknowledgement: item.recAcknowledgement || '', recReceivedQuantity: item.recReceivedQuantity ?? null, shortageReason: item.shortageReason || '', status: item.recAcknowledgement ? 'acknowledged' : 'awaiting-rec-acknowledgement' }));
+      next.recDispatches = allocations.filter((item) => item.localBoard && item.recName && item.recDispatchDate && Number.isInteger(Number(item.forwardedQuantity)) && Number(item.forwardedQuantity) > 0 && item.regionDispatchedBy && item.recReceiptDeadline).map((item) => ({ ...item, forwardedQuantity: Number(item.forwardedQuantity), recAcknowledgement: item.recAcknowledgement || '', recReceivedQuantity: item.recReceivedQuantity ?? null, shortageReason: item.shortageReason || '', status: item.recAcknowledgement ? 'acknowledged' : 'awaiting-rec-acknowledgement' }));
+      if (!next.recDispatches.length) {
+        window.alert('Complete at least one REC dispatch before saving. You can leave the remaining stock for a later dispatch.');
+        return;
+      }
       const expectedRemaining = expectedStock - allocatedStock;
       next.physicalRemainingQuantity = Number(form.physicalRemainingQuantity);
       next.stage2StockDiscrepancy = Number(form.physicalRemainingQuantity) !== expectedRemaining ? { expectedQuantity: expectedRemaining, actualQuantity: Number(form.physicalRemainingQuantity), difference: expectedRemaining - Number(form.physicalRemainingQuantity), reason: '', status: 'awaiting-regional-explanation' } : null;
@@ -1355,10 +1362,7 @@ function ReceiptDialog({ initial, onClose, onSave }) {
           {Number(form.regionReceivedQuantity) !== Number(form.headOfficeDispatchQuantity) && form.regionReceivedQuantity !== '' && <p className="form-error">Quantity discrepancy: {Number(form.headOfficeDispatchQuantity) - Number(form.regionReceivedQuantity)} item(s). The Head Office dispatcher will be asked to explain this difference.</p>}
         </>}
         {stage === 2 && <>
-          <div className="form-row"><label className="form-field">Confirmed regional stock<input readOnly value={expectedStock} /></label><label className="form-field">Total allocated to RECs<input readOnly value={allocatedStock} /></label></div>
-          <div className="form-row"><label className="form-field">Expected stock remaining<input readOnly value={expectedStock - allocatedStock} /></label><label className="form-field">Physical stock remaining<input type="number" required min="0" step="1" value={form.physicalRemainingQuantity} onChange={(event) => update('physicalRemainingQuantity', event.target.value)} /></label></div>
-          {form.physicalRemainingQuantity !== '' && Number(form.physicalRemainingQuantity) !== expectedStock - allocatedStock && <p className="form-error">Regional stock discrepancy: {expectedStock - allocatedStock - Number(form.physicalRemainingQuantity)} item(s). The Stage 2 regional receiver will be asked to explain.</p>}
-          <p className="dialog-subtitle">Add one row for each REC. Each row generates its own secure acknowledgement link after saving.</p>
+          <p className="dialog-subtitle">Add the REC dispatches you are completing now. You do not need to allocate all regional stock in one session. Save the completed rows and return later to add dispatches for the remaining stock. Empty REC rows are ignored when saving.</p>
           {allocations.map((item, index) => <section className="receipt-section-title" key={item.id} style={{ display: 'block', marginTop: 14 }}>
             <b>REC dispatch {index + 1}</b>
             <div className="form-row"><label className="form-field">Local Board<select required value={item.localBoard} onChange={(event) => updateAllocation(item.id, 'localBoard', event.target.value)}><option value="">Select local board</option>{boardOptions.map((board) => <option key={board}>{board}</option>)}</select></label><label className="form-field">REC<select required disabled={!item.localBoard} value={item.recName} onChange={(event) => updateAllocation(item.id, 'recName', event.target.value)}><option value="">Select REC</option>{recDirectory.filter((row) => row.region === form.region && row.localBoard === item.localBoard).map((row) => <option key={row.recName}>{row.recName}</option>)}</select></label></div>
@@ -1367,6 +1371,11 @@ function ReceiptDialog({ initial, onClose, onSave }) {
             {allocations.length > 1 && !initial?.recDispatches?.some((saved) => saved.id === item.id) && <button type="button" className="cancel-button" onClick={() => setAllocations((current) => current.filter((row) => row.id !== item.id))}>Remove this REC row</button>}
           </section>)}
           <button type="button" className="receipt-launch-button" onClick={() => setAllocations((current) => [...current, { id: crypto.randomUUID(), localBoard: '', recName: '', recDispatchDate: today, forwardedQuantity: '', regionDispatchedBy: form.regionReceivedBy || '', recReceiptDeadline: '', publicToken: crypto.randomUUID() }])}><Plus size={15} />Add another REC</button>
+          <div className="receipt-stock-summary">
+            <div className="form-row"><label className="form-field">Confirmed regional stock<input readOnly value={expectedStock} /></label><label className="form-field">Total allocated to RECs<input readOnly value={allocatedStock} /></label></div>
+            <div className="form-row"><label className="form-field">Expected stock remaining<input readOnly value={expectedStock - allocatedStock} /></label><label className="form-field">Physical stock remaining<input type="number" required min="0" step="1" value={form.physicalRemainingQuantity} onChange={(event) => update('physicalRemainingQuantity', event.target.value)} /></label></div>
+            {form.physicalRemainingQuantity !== '' && Number(form.physicalRemainingQuantity) !== expectedStock - allocatedStock && <p className="form-error">Regional stock discrepancy: {expectedStock - allocatedStock - Number(form.physicalRemainingQuantity)} item(s). The Stage 2 regional receiver will be asked to explain.</p>}
+          </div>
           {quantityError && <p className="form-error">{quantityError}</p>}
         </>}
         {quantityError && stage !== 2 && <p className="form-error">{quantityError}</p>}
