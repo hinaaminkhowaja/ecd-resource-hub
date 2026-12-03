@@ -130,9 +130,10 @@ export async function handleApi(request, env) {
       const quantity = Number(input.quantity);
       const receiverName = String(input.receiverName || "").trim().slice(0,100);
       const designation = String(input.designation || "").trim().slice(0,100);
+      const receiverEmail = String(input.receiverEmail || "").trim().toLowerCase().slice(0,254);
       if (!["received-within-deadline","received-after-deadline","not-received"].includes(acknowledgement)) return json({ error: "Select a valid acknowledgement." }, 400);
-      if (received && (!/^\d{4}-\d{2}-\d{2}$/.test(receivedDate) || !Number.isInteger(quantity) || quantity < 1 || quantity > Number(receipt.forwardedQuantity) || !receiverName || !designation)) return json({ error: "Enter a valid date, quantity, receiver name and designation. Quantity cannot exceed the dispatched amount." }, 400);
-      receipt.recAcknowledgement = acknowledgement; receipt.recReceivedDate = received ? receivedDate : ""; receipt.recReceivedQuantity = received ? quantity : 0; receipt.recReceivedName = receiverName; receipt.recReceivedDesignation = designation; receipt.stage = 4; receipt.updatedAt = new Date().toISOString();
+      if (received && (!/^\d{4}-\d{2}-\d{2}$/.test(receivedDate) || !Number.isInteger(quantity) || quantity < 1 || quantity > Number(receipt.forwardedQuantity) || !receiverName || !designation || !validEmail(receiverEmail))) return json({ error: "Enter a valid date, quantity, receiver name, designation and receiver email. Quantity cannot exceed the dispatched amount." }, 400);
+      receipt.recAcknowledgement = acknowledgement; receipt.recReceivedDate = received ? receivedDate : ""; receipt.recReceivedQuantity = received ? quantity : 0; receipt.recReceivedName = receiverName; receipt.recReceivedDesignation = designation; receipt.recReceivedEmail = receiverEmail; receipt.stage = 4; receipt.updatedAt = new Date().toISOString();
       receipt.timeline = [...(Array.isArray(receipt.timeline) ? receipt.timeline : []), { stage: 4, event: acknowledgement === "not-received" ? "REC reported the resource was not received" : "REC confirmed receipt through public acknowledgement link", completedAt: receipt.updatedAt, status: acknowledgement, acknowledgement }];
       await env.DB.prepare("UPDATE receipts SET record_json=?,updated_at=? WHERE id=?").bind(JSON.stringify(receipt), receipt.updatedAt, String(receipt.id)).run();
       return json({ ok: true, message: "Your acknowledgement has been submitted." });
