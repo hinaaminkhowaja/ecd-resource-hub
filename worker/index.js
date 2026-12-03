@@ -246,10 +246,11 @@ export async function handleApi(request, env) {
     }
 
     if (path === "/api/receipts") {
+      if (!isAdmin && !(Array.isArray(user.panels) && user.panels.includes("receipts"))) return json({ error: "Delivery Receipts panel access is required." }, 403);
       if (request.method === "GET") {
         const { results } = await env.DB.prepare("SELECT record_json FROM receipts ORDER BY updated_at DESC").all();
         const records = results.map(row => JSON.parse(row.record_json));
-        return json({ receipts: isAdmin || user.region === "All" ? records : records.filter(receipt => receipt.region === user.region) });
+        return json({ receipts: isAdmin ? records : records.filter(receipt => receipt.region === user.region) });
       }
       if (request.method === "DELETE") {
         if (!isAdmin) return json({ error: "Admin access is required." }, 403);
@@ -328,6 +329,7 @@ export async function handleApi(request, env) {
     }
 
     if (path === "/api/receipts/explanation" && request.method === "POST") {
+      if (!isAdmin && !(Array.isArray(user.panels) && user.panels.includes("receipts"))) return json({ error: "Delivery Receipts panel access is required." }, 403);
       const input = await body(request);
       const receiptId = String(input.receiptId || "").trim();
       const reason = String(input.reason || "").trim().slice(0,1000);
