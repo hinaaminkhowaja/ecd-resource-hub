@@ -1435,43 +1435,58 @@ function acknowledgementLabel(value) {
 }
 
 function ReceiptPreview({ receipt, onClose }) {
+  const stage = Math.max(1, Math.min(4, Number(receipt.stage || 1)));
+  const dispatches = Array.isArray(receipt.recDispatches) ? receipt.recDispatches : [];
+  const totalAllocated = dispatches.reduce((sum, item) => sum + Number(item.forwardedQuantity || 0), 0);
+  const heading = ['Head Office Dispatch Receipt', 'Regional Receipt Confirmation', 'Regional Dispatch to RECs', 'REC Acknowledgement Receipt'][stage - 1];
   return <div className="dialog-backdrop receipt-preview-backdrop">
     <section className="receipt-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="receipt-preview-title">
-      <div className="preview-toolbar"><span>Receipt saved · {receipt.id}</span><div><button className="print-button" onClick={() => window.print()}><Printer size={15} /> Print / Save PDF</button><button className="dialog-close" onClick={onClose} aria-label="Close"><X size={18} /></button></div></div>
+      <div className="preview-toolbar"><span>Stage {stage} receipt · {receipt.id}</span><div><button className="print-button" onClick={() => window.print()}><Printer size={15} /> Print / Save PDF</button><button className="dialog-close" onClick={onClose} aria-label="Close"><X size={18} /></button></div></div>
       <article className="print-sheet" id="receipt-print-sheet">
         <div className="receipt-org">ITREB PAKISTAN · ECED RE DEPARTMENT</div>
-        <ReceiptTimeline receipt={receipt} />
-        <h1 id="receipt-preview-title">Acknowledgement of Receipt</h1>
+        <h1 id="receipt-preview-title">{heading}</h1>
         <h2>{receipt.resourceName || 'Ibtida Guidebook'}</h2>
-        <div className="receipt-number">Receipt No. <b>{receipt.id}</b></div>
-        <p className="receipt-statement">{receipt.recAcknowledgement === 'not-received' ? `The REC acknowledged that ${receipt.resourceName || 'the resource'} was not received.` : `This receipt records the dispatch and receipt of ${receipt.resourceName || 'the resource'} through the selected delivery route.`}</p>
+        <div className="receipt-number">Common Dispatch ID <b>{receipt.id}</b></div>
         <table className="receipt-table"><tbody>
-          <tr><th>Region</th><td>{receipt.region}</td><th>Dispatch reference</th><td>{receipt.dispatchReference || '—'}</td></tr>
-          <tr><th>Head Office dispatch</th><td>{receipt.headOfficeDispatchDate}</td><th>Quantity sent</th><td>{receipt.headOfficeDispatchQuantity}</td></tr>
-          <tr><th>Head Office dispatched by</th><td>{receipt.headOfficeDispatchedBy}</td><th>Regional staff email</th><td>{receipt.regionStaffEmail || '—'}</td></tr>
-          <tr><th>Regional received by</th><td>{receipt.regionReceivedBy || '—'}</td><th>Regional actual quantity</th><td>{receipt.regionReceivedQuantity ?? 'Pending'}</td></tr>
-          <tr><th>Regional receiver account</th><td>{receipt.regionReceivedByEmail || '—'}</td><th>Head Office sender account</th><td>{receipt.headOfficeDispatchedByEmail || '—'}</td></tr>
-          <tr><th>Quantity dispatched to RECs</th><td>{(receipt.recDispatches || []).reduce((sum,item) => sum + Number(item.forwardedQuantity || 0),0)}</td><th>Regional stock remaining</th><td>{receipt.regionReceivedQuantity == null ? 'Pending' : Number(receipt.regionReceivedQuantity) - (receipt.recDispatches || []).reduce((sum,item) => sum + Number(item.forwardedQuantity || 0),0)}</td></tr>
-          <tr><th>Expected physical stock remaining</th><td>{receipt.regionReceivedQuantity == null ? 'Pending' : Number(receipt.regionReceivedQuantity) - (receipt.recDispatches || []).reduce((sum,item) => sum + Number(item.forwardedQuantity || 0),0)}</td><th>Actual physical stock remaining</th><td>{receipt.physicalRemainingQuantity ?? 'Pending'}</td></tr>
-          <tr><th>Region received date</th><td>{receipt.regionReceivedDate || '—'}</td><th>REC dispatch deadline</th><td>{receipt.regionDispatchDeadline || '—'}</td></tr>
-          {!receipt.recDispatches?.length && <><tr><th>Region quantity received</th><td>{receipt.regionReceivedQuantity}</td><th>Regional recipient</th><td>{receipt.regionReceivedBy}</td></tr>
-          <tr><th>Local Board</th><td>{receipt.localBoard}</td><th>REC</th><td>{receipt.recName}</td></tr>
-          <tr><th>Region dispatch date</th><td>{receipt.recDispatchDate}</td><th>Quantity sent to REC</th><td>{receipt.forwardedQuantity}</td></tr>
-          <tr><th>Regional dispatcher</th><td>{receipt.regionDispatchedBy}</td><th>REC received date</th><td>{receipt.recAcknowledgement === 'not-received' ? '—' : receipt.recReceivedDate}</td></tr>
-          <tr><th>REC acknowledgement</th><td>{acknowledgementLabel(receipt.recAcknowledgement)}</td><th>Quantity received</th><td>{receipt.recAcknowledgement === 'not-received' ? '—' : receipt.recReceivedQuantity}</td></tr>
-          <tr><th>Receiver name</th><td>{receipt.recReceivedName || '—'}</td><th>Designation</th><td>{receipt.recReceivedDesignation || '—'}</td></tr>
-          <tr><th>Receiver email</th><td colSpan="3">{receipt.recReceivedEmail || '—'}</td></tr></>}
-
-
-
-
-
-          {receipt.stage1Discrepancy && <tr><th>Stage 2 quantity discrepancy</th><td>{receipt.stage1Discrepancy.difference} item(s)</td><th>Head Office explanation</th><td>{receipt.stage1Discrepancy.reason || 'Pending'}</td></tr>}
-          {receipt.stage2StockDiscrepancy && <tr><th>Stage 3 stock difference</th><td>{receipt.stage2StockDiscrepancy.difference} item(s)</td><th>Stage 2 receiver explanation</th><td>{receipt.stage2StockDiscrepancy.reason || 'Pending'}</td></tr>}
-          {(receipt.recDispatches || []).map((dispatch) => <React.Fragment key={dispatch.id}><tr><th>REC / Local Board</th><td>{dispatch.recName} / {dispatch.localBoard}</td><th>Expected quantity</th><td>{dispatch.forwardedQuantity}</td></tr><tr><th>Actual REC quantity</th><td>{dispatch.recReceivedQuantity ?? 'Awaiting acknowledgement'}</td><th>Quantity difference</th><td>{dispatch.recReceivedQuantity == null ? 'Pending' : Number(dispatch.forwardedQuantity) - Number(dispatch.recReceivedQuantity)}</td></tr><tr><th>REC acknowledgement</th><td>{acknowledgementLabel(dispatch.recAcknowledgement)}</td><th>Dispatch date</th><td>{dispatch.recDispatchDate || '—'}</td></tr><tr><th>Receiving person</th><td>{dispatch.recReceivedName || '—'}</td><th>Designation</th><td>{dispatch.recReceivedDesignation || '—'}</td></tr><tr><th>Receiver email</th><td>{dispatch.recReceivedEmail || '—'}</td><th>REC received date</th><td>{dispatch.recReceivedDate || 'Pending'}</td></tr><tr><th>Regional sender</th><td>{dispatch.regionDispatchedBy || '—'}</td><th>Sender account</th><td>{dispatch.regionDispatchedByEmail || '—'}</td></tr><tr><th>Sender explanation</th><td>{dispatch.senderExplanation || 'Pending / not required'}</td><th>Explanation submitted by</th><td>{dispatch.senderExplanationBy || '—'}</td></tr></React.Fragment>)}
-          {receipt.notes && <tr><th>Notes</th><td colSpan="3">{receipt.notes}</td></tr>}
+          <tr><th>Resource category</th><td>{receipt.resourceCategory || '—'}</td><th>Resource name</th><td>{receipt.resourceName || 'Ibtida Guidebook'}</td></tr>
+          {stage === 1 && <>
+            <tr><th>Destination region</th><td>{receipt.region || '—'}</td><th>Dispatch reference</th><td>{receipt.dispatchReference || '—'}</td></tr>
+            <tr><th>Dispatch date</th><td>{receipt.headOfficeDispatchDate || '—'}</td><th>Quantity dispatched</th><td>{receipt.headOfficeDispatchQuantity ?? '—'}</td></tr>
+            <tr><th>Dispatched by</th><td>{receipt.headOfficeDispatchedBy || '—'}</td><th>Regional staff email</th><td>{receipt.regionStaffEmail || '—'}</td></tr>
+            <tr><th>Receipt deadline</th><td colSpan="3">{receipt.regionReceiptDeadline || '—'}</td></tr>
+          </>}
+          {stage === 2 && <>
+            <tr><th>Region</th><td>{receipt.region || '—'}</td><th>Head Office quantity sent</th><td>{receipt.headOfficeDispatchQuantity ?? '—'}</td></tr>
+            <tr><th>Actual quantity received</th><td>{receipt.regionReceivedQuantity ?? '—'}</td><th>Date received</th><td>{receipt.regionReceivedDate || '—'}</td></tr>
+            <tr><th>Received by</th><td>{receipt.regionReceivedBy || '—'}</td><th>Regional receiver account</th><td>{receipt.regionReceivedByEmail || '—'}</td></tr>
+            <tr><th>REC dispatch deadline</th><td colSpan="3">{receipt.regionDispatchDeadline || '—'}</td></tr>
+            {receipt.stage1Discrepancy && <tr><th>Quantity discrepancy</th><td>{receipt.stage1Discrepancy.difference} item(s)</td><th>Head Office explanation</th><td>{receipt.stage1Discrepancy.reason || 'Awaiting explanation'}</td></tr>}
+          </>}
+          {stage === 3 && <>
+            <tr><th>Region</th><td>{receipt.region || '—'}</td><th>Confirmed regional stock</th><td>{receipt.regionReceivedQuantity ?? '—'}</td></tr>
+            <tr><th>Total allocated to RECs</th><td>{totalAllocated}</td><th>Expected stock remaining</th><td>{Number(receipt.regionReceivedQuantity || 0) - totalAllocated}</td></tr>
+            <tr><th>Physical stock remaining</th><td>{receipt.physicalRemainingQuantity ?? '—'}</td><th>REC dispatch count</th><td>{dispatches.length}</td></tr>
+            {dispatches.map((item) => <React.Fragment key={item.id}>
+              <tr><th>Local Board</th><td>{item.localBoard || '—'}</td><th>REC</th><td>{item.recName || '—'}</td></tr>
+              <tr><th>Quantity dispatched</th><td>{item.forwardedQuantity}</td><th>Dispatch date</th><td>{item.recDispatchDate || '—'}</td></tr>
+              <tr><th>Dispatched by</th><td>{item.regionDispatchedBy || '—'}</td><th>REC receipt deadline</th><td>{item.recReceiptDeadline || '—'}</td></tr>
+            </React.Fragment>)}
+            {receipt.stage2StockDiscrepancy && <tr><th>Stock discrepancy</th><td>{receipt.stage2StockDiscrepancy.difference} item(s)</td><th>Stage 2 receiver explanation</th><td>{receipt.stage2StockDiscrepancy.reason || 'Awaiting explanation'}</td></tr>}
+          </>}
+          {stage === 4 && <>
+            <tr><th>Region</th><td>{receipt.region || '—'}</td><th>REC acknowledgements</th><td>{dispatches.length}</td></tr>
+            {dispatches.map((item) => <React.Fragment key={item.id}>
+              <tr><th>Local Board</th><td>{item.localBoard || '—'}</td><th>REC</th><td>{item.recName || '—'}</td></tr>
+              <tr><th>Expected quantity</th><td>{item.forwardedQuantity}</td><th>Actual quantity received</th><td>{item.recReceivedQuantity ?? 'Awaiting acknowledgement'}</td></tr>
+              <tr><th>Acknowledgement</th><td>{acknowledgementLabel(item.recAcknowledgement)}</td><th>REC received date</th><td>{item.recReceivedDate || '—'}</td></tr>
+              <tr><th>Received by</th><td>{item.recReceivedName || '—'}</td><th>Designation</th><td>{item.recReceivedDesignation || '—'}</td></tr>
+              <tr><th>Receiver email</th><td>{item.recReceivedEmail || '—'}</td><th>Regional sender</th><td>{item.regionDispatchedBy || '—'}</td></tr>
+              {Number(item.recReceivedQuantity) < Number(item.forwardedQuantity) && item.recAcknowledgement && <tr><th>Shortage</th><td>{Number(item.forwardedQuantity) - Number(item.recReceivedQuantity)} item(s)</td><th>Regional sender explanation</th><td>{item.senderExplanation || 'Awaiting explanation'}</td></tr>}
+            </React.Fragment>)}
+          </>}
+          {receipt.notes && stage === 1 && <tr><th>Notes</th><td colSpan="3">{receipt.notes}</td></tr>}
         </tbody></table>
-        <p className="receipt-confirmation">{receipt.recAcknowledgement === 'not-received' ? 'The REC contact named the delivery as not received.' : 'The named REC contact acknowledges receipt and the quantities recorded.'}</p>
+        <p className="receipt-confirmation">This document records Stage {stage} only. All stages are linked through the common dispatch ID above.</p>
         <div className="receipt-footer">Generated in the ECD Resource Hub · {new Date(receipt.createdAt).toLocaleDateString()}</div>
       </article>
       <div className="preview-bottom"><button className="cancel-button" onClick={onClose}>Close</button><button className="add-resource-button" onClick={() => window.print()}><Printer size={15} />Print / Save PDF</button></div>
