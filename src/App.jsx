@@ -1395,7 +1395,6 @@ function ReceiptPreview({ receipt, onClose }) {
           {receipt.notes && <tr><th>Notes</th><td colSpan="3">{receipt.notes}</td></tr>}
         </tbody></table>
         <p className="receipt-confirmation">{receipt.recAcknowledgement === 'not-received' ? 'The REC contact named the delivery as not received.' : 'The named REC contact acknowledges receipt and the quantities recorded.'}</p>
-        <div className="signature-grid"><div><span></span><b>Head Office dispatch officer</b><small>Name, signature, date</small></div><div><span></span><b>Regional receiving officer</b><small>Name, signature, date</small></div><div><span></span><b>Regional dispatch officer</b><small>Name, signature, date</small></div><div><span></span><b>REC receiving officer</b><small>Name, signature, date</small></div></div>
         <div className="receipt-footer">Generated in the ECD Resource Hub · {new Date(receipt.createdAt).toLocaleDateString()}</div>
       </article>
       <div className="preview-bottom"><button className="cancel-button" onClick={onClose}>Close</button><button className="add-resource-button" onClick={() => window.print()}><Printer size={15} />Print / Save PDF</button></div>
