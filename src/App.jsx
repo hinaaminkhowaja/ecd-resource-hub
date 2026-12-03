@@ -1336,7 +1336,7 @@ function ReceiptDialog({ initial, onClose, onSave }) {
       next.stage2StockDiscrepancy = Number(form.physicalRemainingQuantity) !== expectedRemaining ? { expectedQuantity: expectedRemaining, actualQuantity: Number(form.physicalRemainingQuantity), difference: expectedRemaining - Number(form.physicalRemainingQuantity), reason: '', status: 'awaiting-regional-explanation' } : null;
       next.stage = 3;
     }
-    const timelineNames = ['Head Office dispatched resources to the region', 'Region confirmed receipt from Head Office', 'Region dispatched resources to ' + allocations.length + ' REC(s)'];
+    const timelineNames = ['Head Office dispatched resources to the region', 'Region confirmed receipt from Head Office', 'Region dispatched resources to ' + (next.recDispatches?.length || allocations.length) + ' REC(s)'];
     const timeline = [...(form.timeline || []), { stage: stage + 1, event: timelineNames[stage], completedAt: new Date().toISOString(), status: 'completed' }];
     onSave({ ...next, timeline, stage: stage === 2 ? 3 : stage + 1 }, initial?.id, false);
   }
