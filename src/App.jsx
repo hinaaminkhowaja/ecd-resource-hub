@@ -1303,7 +1303,7 @@ function ReceiptDialog({ initial, onClose, onSave }) {
       : stage === 2 && (form.physicalRemainingQuantity === '' || !Number.isInteger(Number(form.physicalRemainingQuantity)) || Number(form.physicalRemainingQuantity) < 0)
         ? 'Enter the physical quantity remaining at the regional office.'
         : stage === 2 && allocations.some((item) => {
-        const hasAnyDetails = Boolean(item.localBoard || item.recName || item.forwardedQuantity !== '' || item.regionDispatchedBy || item.recReceiptDeadline);
+        const hasAnyDetails = Boolean(item.localBoard || item.recName || item.forwardedQuantity !== '' || item.recReceiptDeadline);
         return hasAnyDetails && (!item.localBoard || !item.recName || !item.recDispatchDate || !Number.isInteger(Number(item.forwardedQuantity)) || Number(item.forwardedQuantity) < 1 || !item.regionDispatchedBy || !item.recReceiptDeadline);
       })
         ? 'Complete or remove each REC row that you have started. Empty rows can be left for later.' : '';
