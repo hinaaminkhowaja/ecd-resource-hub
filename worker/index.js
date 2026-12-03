@@ -116,27 +116,58 @@ export async function handleApi(request, env) {
   const publicReceiptMatch = path.match(/^\/api\/public\/receipt\/([a-f0-9-]{36})$/i);
   if (publicReceiptMatch) {
     const token = publicReceiptMatch[1];
-    const row = await env.DB.prepare("SELECT record_json FROM receipts WHERE json_extract(record_json, '$.publicToken')=?").bind(token).first();
+    const row = await env.DB.prepare("SELECT record_json FROM receipts WHERE json_extract(record_json, '$.publicToken')=? OR EXISTS (SELECT 1 FROM json_each(record_json, '$.recDispatches') WHERE json_extract(value, '$.publicToken')=?)").bind(token, token).first();
     if (!row) return json({ error: "This acknowledgement link is invalid or unavailable." }, 404);
     const receipt = JSON.parse(row.record_json);
-    if (request.method === "GET") return json({ receipt: { id: receipt.id, resourceName: receipt.resourceName, region: receipt.region, localBoard: receipt.localBoard, recName: receipt.recName, forwardedQuantity: receipt.forwardedQuantity, recReceiptDeadline: receipt.recReceiptDeadline, recAcknowledgement: receipt.recAcknowledgement || "" } });
+    const dispatches = Array.isArray(receipt.recDispatches) ? receipt.recDispatches : [];
+    const allocationIndex = dispatches.findIndex(item => item.publicToken === token);
+    const allocation = allocationIndex >= 0 ? dispatches[allocationIndex] : null;
+    const expected = Number(allocation?.forwardedQuantity ?? receipt.forwardedQuantity ?? 0);
+    const target = allocation || receipt;
+    if (request.method === "GET") return json({ receipt: {
+      id: receipt.id, resourceName: receipt.resourceName, region: receipt.region,
+      localBoard: target.localBoard || receipt.localBoard, recName: target.recName || receipt.recName,
+      forwardedQuantity: expected, recReceiptDeadline: target.recReceiptDeadline || receipt.recReceiptDeadline,
+      recAcknowledgement: target.recAcknowledgement || receipt.recAcknowledgement || "",
+      recReceivedQuantity: target.recReceivedQuantity ?? receipt.recReceivedQuantity ?? null,
+    }});
     if (request.method === "POST") {
-      if ((Number(receipt.stage) || 0) < 3) return json({ error: "The regional office has not dispatched this receipt to the REC yet." }, 409);
-      if (receipt.recAcknowledgement) return json({ error: "This receipt has already been acknowledged. Contact your regional office for corrections." }, 409);
+      if (allocation ? (allocation.recAcknowledgement || allocation.status === "acknowledged") : ((Number(receipt.stage) || 0) < 3 || receipt.recAcknowledgement)) {
+        return json({ error: "This dispatch has already been acknowledged or is not yet available." }, 409);
+      }
       const input = await body(request);
       const acknowledgement = String(input.acknowledgement || "");
-      const received = acknowledgement !== "not-received";
       const receivedDate = String(input.receivedDate || "");
       const quantity = Number(input.quantity);
       const receiverName = String(input.receiverName || "").trim().slice(0,100);
       const designation = String(input.designation || "").trim().slice(0,100);
       const receiverEmail = String(input.receiverEmail || "").trim().toLowerCase().slice(0,254);
+      const shortageReason = String(input.shortageReason || "").trim().slice(0,1000);
       if (!["received-within-deadline","received-after-deadline","not-received"].includes(acknowledgement)) return json({ error: "Select a valid acknowledgement." }, 400);
-      if (received && (!/^\d{4}-\d{2}-\d{2}$/.test(receivedDate) || !Number.isInteger(quantity) || quantity < 1 || quantity > Number(receipt.forwardedQuantity) || !receiverName || !designation || !validEmail(receiverEmail))) return json({ error: "Enter a valid date, quantity, receiver name, designation and receiver email. Quantity cannot exceed the dispatched amount." }, 400);
-      receipt.recAcknowledgement = acknowledgement; receipt.recReceivedDate = received ? receivedDate : ""; receipt.recReceivedQuantity = received ? quantity : 0; receipt.recReceivedName = receiverName; receipt.recReceivedDesignation = designation; receipt.recReceivedEmail = receiverEmail; receipt.stage = 4; receipt.updatedAt = new Date().toISOString();
-      receipt.timeline = [...(Array.isArray(receipt.timeline) ? receipt.timeline : []), { stage: 4, event: acknowledgement === "not-received" ? "REC reported the resource was not received" : "REC confirmed receipt through public acknowledgement link", completedAt: receipt.updatedAt, status: acknowledgement, acknowledgement }];
-      await env.DB.prepare("UPDATE receipts SET record_json=?,updated_at=? WHERE id=?").bind(JSON.stringify(receipt), receipt.updatedAt, String(receipt.id)).run();
-      return json({ ok: true, message: "Your acknowledgement has been submitted." });
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(receivedDate) || !Number.isInteger(quantity) || quantity < 0 || quantity > expected || !receiverName || !designation || !validEmail(receiverEmail)) return json({ error: "Enter a valid date, actual quantity received, receiver name, designation and email. Quantity must be between zero and the dispatched quantity." }, 400);
+      if ((quantity !== expected || acknowledgement === "not-received") && !shortageReason) return json({ error: "Please explain the quantity difference or non-receipt." }, 400);
+      const completedAt = new Date().toISOString();
+      const result = {
+        recAcknowledgement: quantity === 0 || acknowledgement === "not-received" ? "not-received" : acknowledgement,
+        recReceivedDate: receivedDate, recReceivedQuantity: quantity, recReceivedName: receiverName,
+        recReceivedDesignation: designation, recReceivedEmail: receiverEmail,
+        shortageReason, shortageReasonBy: receiverName, shortageReasonAt: shortageReason ? completedAt : "",
+        status: "acknowledged", acknowledgedAt: completedAt,
+      };
+      if (allocation) dispatches[allocationIndex] = { ...allocation, ...result };
+      else Object.assign(receipt, result);
+      receipt.recDispatches = dispatches;
+      const allAcknowledged = dispatches.length > 0 && dispatches.every(item => item.status === "acknowledged" || item.recAcknowledgement);
+      if (allAcknowledged || (!dispatches.length && result.recAcknowledgement)) receipt.stage = 4;
+      receipt.updatedAt = completedAt;
+      receipt.timeline = [...(Array.isArray(receipt.timeline) ? receipt.timeline : []), {
+        stage: 4, allocationId: allocation?.id || "", recName: target.recName || receipt.recName,
+        event: "REC " + (target.recName || receipt.recName || "") + " acknowledged receipt",
+        completedAt, status: result.recAcknowledgement, expectedQuantity: expected,
+        actualQuantity: quantity, difference: expected - quantity,
+      }];
+      await env.DB.prepare("UPDATE receipts SET record_json=?,updated_at=? WHERE id=?").bind(JSON.stringify(receipt), completedAt, String(receipt.id)).run();
+      return json({ ok: true, complete: receipt.stage === 4, message: "Your acknowledgement has been recorded. Thank you." });
     }
     return json({ error: "Method not allowed." }, 405);
   }
@@ -212,12 +243,13 @@ export async function handleApi(request, env) {
     }
 
     if (path === "/api/receipts") {
-      if (!isAdmin) return json({ error: "Admin access is required." }, 403);
       if (request.method === "GET") {
         const { results } = await env.DB.prepare("SELECT record_json FROM receipts ORDER BY updated_at DESC").all();
-        return json({ receipts: results.map(row => JSON.parse(row.record_json)) });
+        const records = results.map(row => JSON.parse(row.record_json));
+        return json({ receipts: isAdmin || user.region === "All" ? records : records.filter(receipt => receipt.region === user.region) });
       }
       if (request.method === "DELETE") {
+        if (!isAdmin) return json({ error: "Admin access is required." }, 403);
         const input = await body(request);
         const receiptId = String(input.id || "").trim();
         if (!receiptId) return json({ error: "Receipt ID is required." }, 400);
@@ -228,6 +260,23 @@ export async function handleApi(request, env) {
         const input = await body(request);
         const receipt = input.receipt;
         if (!receipt?.id || !Number.isInteger(Number(receipt.stage)) || Number(receipt.stage) < 1 || Number(receipt.stage) > 4) return json({ error: "Receipt details are incomplete." }, 400);
+        const existingRow = await env.DB.prepare("SELECT record_json FROM receipts WHERE id=?").bind(String(receipt.id)).first();
+        const existing = existingRow ? JSON.parse(existingRow.record_json) : null;
+        if (!isAdmin) {
+          if (!existing || existing.region !== user.region || !["REGIONAL", "REGION", "USER"].includes(String(user.role).toUpperCase())) return json({ error: "You can only update delivery receipts assigned to your region." }, 403);
+          if (![2,3].includes(Number(receipt.stage)) || Number(receipt.stage) < Number(existing.stage || 1)) return json({ error: "Regional users can only confirm regional receipt and REC dispatch stages." }, 403);
+          if (Number(receipt.regionReceivedQuantity) > Number(existing.headOfficeDispatchQuantity)) return json({ error: "Regional receipt quantity cannot exceed the Head Office dispatch." }, 400);
+          if (Number(receipt.stage) >= 3) {
+            const dispatches = Array.isArray(receipt.recDispatches) ? receipt.recDispatches : [];
+            const total = dispatches.reduce((sum, item) => sum + Number(item.forwardedQuantity || 0), 0);
+            if (!dispatches.length || dispatches.some(item => !item.publicToken || !Number.isInteger(Number(item.forwardedQuantity)) || Number(item.forwardedQuantity) < 1) || total > Number(receipt.regionReceivedQuantity)) return json({ error: "REC dispatch quantities must be valid and cannot exceed confirmed regional stock." }, 400);
+          }
+          if (Number(receipt.stage) === 2 && Number(receipt.regionReceivedQuantity) !== Number(existing.headOfficeDispatchQuantity)) {
+            receipt.stage1Discrepancy = { expectedQuantity: Number(existing.headOfficeDispatchQuantity), actualQuantity: Number(receipt.regionReceivedQuantity), difference: Number(existing.headOfficeDispatchQuantity) - Number(receipt.regionReceivedQuantity), reason: "", status: "awaiting-head-office-explanation" };
+          }
+        } else if (!existing && Number(receipt.stage) !== 1) {
+          return json({ error: "A new delivery receipt must begin at Stage 1." }, 400);
+        }
         const { reminderEvents, ...record } = receipt;
         record.timeline = (Array.isArray(receipt.timeline) ? receipt.timeline : []).filter(event => event.kind !== "reminder").map(event => {
           const { senderEmail, receiverEmail, notifyEmails, emailedTo, emailStatus, emailError, ...stageEvent } = event;
@@ -239,6 +288,30 @@ export async function handleApi(request, env) {
         return json({ receipt: record });
       }
       return json({ error: "Method not allowed." }, 405);
+    }
+
+    if (path === "/api/receipts/explanation" && request.method === "POST") {
+      const input = await body(request);
+      const receiptId = String(input.receiptId || "").trim();
+      const reason = String(input.reason || "").trim().slice(0,1000);
+      if (!receiptId || reason.length < 5) return json({ error: "Enter an explanation of at least five characters." }, 400);
+      const row = await env.DB.prepare("SELECT record_json FROM receipts WHERE id=?").bind(receiptId).first();
+      if (!row) return json({ error: "Receipt not found." }, 404);
+      const receipt = JSON.parse(row.record_json);
+      if (input.kind === "head-office") {
+        if (!isAdmin || !receipt.stage1Discrepancy) return json({ error: "Only Head Office can respond to a Stage 2 shortage." }, 403);
+        receipt.stage1Discrepancy = { ...receipt.stage1Discrepancy, reason, status: "explained", explainedBy: user.email, explainedAt: new Date().toISOString() };
+      } else if (input.kind === "regional") {
+        if (isAdmin || receipt.region !== user.region) return json({ error: "Only the assigned regional office can respond to this REC shortage." }, 403);
+        const dispatches = Array.isArray(receipt.recDispatches) ? receipt.recDispatches : [];
+        const index = dispatches.findIndex(item => item.id === String(input.allocationId || ""));
+        if (index < 0 || !dispatches[index].recAcknowledgement || Number(dispatches[index].recReceivedQuantity) >= Number(dispatches[index].forwardedQuantity)) return json({ error: "No unresolved shortage exists for this REC dispatch." }, 409);
+        dispatches[index] = { ...dispatches[index], senderExplanation: reason, senderExplanationBy: user.email, senderExplanationAt: new Date().toISOString(), senderExplanationStatus: "explained" };
+        receipt.recDispatches = dispatches;
+      } else return json({ error: "Select a valid explanation stage." }, 400);
+      receipt.updatedAt = new Date().toISOString();
+      await env.DB.prepare("UPDATE receipts SET record_json=?,updated_at=? WHERE id=?").bind(JSON.stringify(receipt), receipt.updatedAt, receipt.id).run();
+      return json({ ok: true, receipt });
     }
 
     if (path === "/api/red-flags") {
