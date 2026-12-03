@@ -1262,90 +1262,88 @@ function ResourceDialog({ initial, onClose, onSave }) {
 
 function ReceiptDialog({ initial, onClose, onSave }) {
   const today = localDateString();
-  const [stage, setStage] = useState(initial ? (initial.stage ?? 4) : 0);
+  const [stage, setStage] = useState(initial ? Math.min(Number(initial.stage ?? 1), 2) - 1 : 0);
   const [form, setForm] = useState(() => ({
     resourceCategory: 'Ibtida Guidebook', resourceName: 'Ibtida Guidebook',
     dispatchReference: '', headOfficeDispatchDate: today, headOfficeDispatchQuantity: '', headOfficeDispatchedBy: '', regionStaffEmail: '',
     region: '', regionReceivedDate: '', regionReceivedQuantity: '', regionReceivedBy: '', regionReceiptDeadline: '',
-    localBoard: '', recName: '', recDispatchDate: '', forwardedQuantity: '', regionDispatchedBy: '', regionDispatchDeadline: '',
-    recReceivedDate: '', recReceivedQuantity: '', recReceivedName: '', recReceivedDesignation: '', recReceivedEmail: '', recAcknowledgement: '', recReceiptDeadline: '', notes: '', timeline: [],
-    ...initial,
+    regionDispatchDeadline: '', recDispatches: [], notes: '', timeline: [], ...initial,
   }));
-  const boardOptions = useMemo(() => [...new Set(recDirectory.filter((row) => row.region === form.region).map((row) => row.localBoard))].sort(), [form.region]);
-  const recOptions = useMemo(() => recDirectory.filter((row) => row.region === form.region && row.localBoard === form.localBoard), [form.region, form.localBoard]);
-  const stepNames = ['Head Office dispatch', 'Region receipt', 'Region dispatch to REC', 'REC receipt'];
-  const deadlineFields = ['regionReceiptDeadline', 'regionDispatchDeadline', 'recReceiptDeadline', null];
+  const [allocations, setAllocations] = useState(() => initial?.recDispatches?.length ? initial.recDispatches : [{
+    id: crypto.randomUUID(), localBoard: '', recName: '', recDispatchDate: today, forwardedQuantity: '', regionDispatchedBy: '', recReceiptDeadline: '', publicToken: crypto.randomUUID(),
+  }]);
+  const stepNames = ['Head Office dispatch', 'Region receipt', 'Region dispatch to multiple RECs'];
+  const boardOptions = [...new Set(recDirectory.filter((row) => row.region === form.region).map((row) => row.localBoard))].sort();
+  const expectedStock = Number(form.regionReceivedQuantity || 0);
+  const allocatedStock = allocations.reduce((sum, item) => sum + (Number(item.forwardedQuantity) || 0), 0);
   const quantityError = stage === 1 && Number(form.regionReceivedQuantity) > Number(form.headOfficeDispatchQuantity)
-    ? 'The region receipt quantity cannot exceed the Head Office dispatch quantity.'
-    : stage === 2 && Number(form.forwardedQuantity) > Number(form.regionReceivedQuantity)
-      ? 'The quantity sent to the REC cannot exceed the quantity received by the region.'
-      : stage === 3 && form.recAcknowledgement !== 'not-received' && Number(form.recReceivedQuantity) > Number(form.forwardedQuantity)
-        ? 'The REC receipt quantity cannot exceed the quantity dispatched by the region.' : '';
+    ? 'The regional receipt quantity cannot exceed the Head Office dispatched quantity.'
+    : stage === 2 && allocatedStock > expectedStock
+      ? 'Total REC dispatches cannot exceed the quantity received by the regional office.'
+      : stage === 2 && allocations.some((item) => !item.localBoard || !item.recName || !item.recDispatchDate || !Number.isInteger(Number(item.forwardedQuantity)) || Number(item.forwardedQuantity) < 1 || !item.regionDispatchedBy || !item.recReceiptDeadline)
+        ? 'Complete every REC dispatch row, including quantity, sender and deadline.' : '';
 
-  function update(field, value) {
-    setForm((current) => ({ ...current, [field]: value }));
+  function update(field, value) { setForm((current) => ({ ...current, [field]: value })); }
+  function updateAllocation(id, field, value) {
+    setAllocations((current) => current.map((item) => item.id === id ? { ...item, [field]: value, ...(field === 'localBoard' ? { recName: '' } : {}) } : item));
   }
-
   function submit(event) {
     event.preventDefault();
     if (quantityError) return;
     const next = { ...form };
     if (stage === 0) next.headOfficeDispatchQuantity = Number(form.headOfficeDispatchQuantity);
-    if (stage === 1) next.regionReceivedQuantity = Number(form.regionReceivedQuantity);
-    if (stage === 2) next.forwardedQuantity = Number(form.forwardedQuantity);
-    if (stage === 3) next.recReceivedQuantity = form.recAcknowledgement === 'not-received' ? 0 : Number(form.recReceivedQuantity);
-    const timelineNames = ['Head Office dispatched resources to the region', 'Region confirmed receipt from Head Office', 'Region dispatched resources to the REC', form.recAcknowledgement === 'not-received' ? 'REC reported the resource was not received' : 'REC confirmed receipt from the region'];
-                const timeline = [...(form.timeline || []), { stage: stage + 1, event: timelineNames[stage], deadline: form[deadlineFields[stage]], completedAt: new Date().toISOString(), status: stage === 3 ? form.recAcknowledgement : 'completed', acknowledgement: stage === 3 ? form.recAcknowledgement : undefined }];
-    const createAnother = event.nativeEvent.submitter?.value === 'save-and-new';
-    onSave({ ...next, timeline, stage: stage + 1 }, initial?.id, createAnother);
+    if (stage === 1) {
+      next.regionReceivedQuantity = Number(form.regionReceivedQuantity);
+      next.stage1Discrepancy = Number(form.regionReceivedQuantity) !== Number(form.headOfficeDispatchQuantity) ? {
+        expectedQuantity: Number(form.headOfficeDispatchQuantity), actualQuantity: Number(form.regionReceivedQuantity),
+        difference: Number(form.headOfficeDispatchQuantity) - Number(form.regionReceivedQuantity),
+        reason: '', status: 'awaiting-head-office-explanation',
+      } : null;
+    }
+    if (stage === 2) {
+      next.recDispatches = allocations.map((item) => ({ ...item, forwardedQuantity: Number(item.forwardedQuantity), recAcknowledgement: '', recReceivedQuantity: null, shortageReason: '', status: 'awaiting-rec-acknowledgement' }));
+      next.stage = 3;
+    }
+    const timelineNames = ['Head Office dispatched resources to the region', 'Region confirmed receipt from Head Office', 'Region dispatched resources to ' + allocations.length + ' REC(s)'];
+    const timeline = [...(form.timeline || []), { stage: stage + 1, event: timelineNames[stage], completedAt: new Date().toISOString(), status: 'completed' }];
+    onSave({ ...next, timeline, stage: stage === 2 ? 3 : stage + 1 }, initial?.id, false);
   }
-
   return <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="resource-dialog receipt-dialog" role="dialog" aria-modal="true" aria-labelledby="receipt-dialog-title">
-      <div className="dialog-heading"><div><div className="eyebrow">ECD RESOURCE DISTRIBUTION</div><h2 id="receipt-dialog-title">{initial ? 'Continue acknowledgement' : 'New receipt'}</h2><p className="dialog-subtitle">Record resources, quantities, and deadlines for each handoff.</p></div><button className="dialog-close" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
+      <div className="dialog-heading"><div><div className="eyebrow">ECD RESOURCE DISTRIBUTION</div><h2 id="receipt-dialog-title">{initial ? 'Continue delivery workflow' : 'New delivery receipt'}</h2><p className="dialog-subtitle">Record quantities at each handoff and allocate regional stock to multiple RECs.</p></div><button className="dialog-close" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
       <form onSubmit={submit}>
-        <div className="receipt-stepper">{stepNames.map((name, index) => <div key={name} className={`receipt-step stage-${index + 1} ${index === stage ? 'current' : index < stage ? 'done' : ''}`}><span>{index < stage ? '✓' : `0${index + 1}`}</span><small>{name}</small></div>)}</div>
-
-        <div className={`receipt-section-title stage-panel stage-panel-${stage + 1}`}><span>0{stage + 1}</span><div><b>{stepNames[stage]}</b><small>{['Record the shipment sent from Head Office.', 'Confirm what the regional office received.', 'Select an REC and record the regional shipment.', 'Confirm what the REC received.'][stage]}</small></div></div>
+        <div className="receipt-stepper">{stepNames.map((name, index) => <div key={name} className={'receipt-step stage-' + (index + 1) + (index === stage ? ' current' : index < stage ? ' done' : '')}><span>{index < stage ? '✓' : '0' + (index + 1)}</span><small>{name}</small></div>)}</div>
+        <div className={'receipt-section-title stage-panel stage-panel-' + (stage + 1)}><span>0{stage + 1}</span><div><b>{stepNames[stage]}</b><small>{['Record the shipment sent from Head Office.', 'Confirm the actual quantity received by the region.', 'Allocate the confirmed regional stock across one or more RECs.'][stage]}</small></div></div>
         {stage === 0 && <>
-          <div className="form-row"><label className="form-field">Resource type<select required value={form.resourceCategory} onChange={(event) => update('resourceCategory', event.target.value)}>{receiptCategories.map((category) => <option key={category}>{category}</option>)}</select></label><label className="form-field">Resource name<input required maxLength="120" value={form.resourceName} onChange={(event) => update('resourceName', event.target.value)} placeholder="e.g. Ibtida Guidebook" /></label></div>
-          <div className="form-row"><label className="form-field">Dispatch reference<input maxLength={80} value={form.dispatchReference} onChange={(event) => update('dispatchReference', event.target.value)} placeholder="Optional reference number" /></label><label className="form-field">Dispatch date<input type="date" required value={form.headOfficeDispatchDate} onChange={(event) => update('headOfficeDispatchDate', event.target.value)} /></label></div>
-          <label className="form-field">Destination region<select required value={form.region} onChange={(event) => setForm((current) => ({ ...current, region: event.target.value, localBoard: '', recName: '' }))}><option value="">Select a region</option>{regions.map((region) => <option key={region}>{region}</option>)}</select></label>
-          <label className="form-field">Regional staff email address<input type="email" required maxLength="254" value={form.regionStaffEmail || ''} onChange={(event) => update('regionStaffEmail', event.target.value)} placeholder="regional.staff@example.com" /></label>
-          <div className="form-row"><label className="form-field">Quantity dispatched<input type="number" required min="1" step="1" value={form.headOfficeDispatchQuantity} onChange={(event) => update('headOfficeDispatchQuantity', event.target.value)} placeholder="Quantity" /></label><label className="form-field">Dispatched by<input required maxLength={100} value={form.headOfficeDispatchedBy} onChange={(event) => update('headOfficeDispatchedBy', event.target.value)} placeholder="Name and designation" /></label></div>
-
-
+          <div className="form-row"><label className="form-field">Resource type<select required value={form.resourceCategory} onChange={(event) => update('resourceCategory', event.target.value)}>{receiptCategories.map((category) => <option key={category}>{category}</option>)}</select></label><label className="form-field">Resource name<input required maxLength="120" value={form.resourceName} onChange={(event) => update('resourceName', event.target.value)} /></label></div>
+          <div className="form-row"><label className="form-field">Dispatch reference<input maxLength={80} value={form.dispatchReference} onChange={(event) => update('dispatchReference', event.target.value)} /></label><label className="form-field">Dispatch date<input type="date" required value={form.headOfficeDispatchDate} onChange={(event) => update('headOfficeDispatchDate', event.target.value)} /></label></div>
+          <label className="form-field">Destination region<select required value={form.region} onChange={(event) => setForm((current) => ({ ...current, region: event.target.value }))}><option value="">Select a region</option>{regions.map((region) => <option key={region}>{region}</option>)}</select></label>
+          <label className="form-field">Regional staff email address<input type="email" required maxLength="254" value={form.regionStaffEmail || ''} onChange={(event) => update('regionStaffEmail', event.target.value)} /></label>
+          <div className="form-row"><label className="form-field">Quantity dispatched<input type="number" required min="1" step="1" value={form.headOfficeDispatchQuantity} onChange={(event) => update('headOfficeDispatchQuantity', event.target.value)} /></label><label className="form-field">Dispatched by<input required maxLength="100" value={form.headOfficeDispatchedBy} onChange={(event) => update('headOfficeDispatchedBy', event.target.value)} /></label></div>
           <label className="form-field">Region receipt deadline<input type="date" required value={form.regionReceiptDeadline} onChange={(event) => update('regionReceiptDeadline', event.target.value)} /></label>
         </>}
         {stage === 1 && <>
           <label className="form-field">Region<input readOnly value={form.region} /></label>
-          <div className="form-row"><label className="form-field">Date received at region<input type="date" required value={form.regionReceivedDate} onChange={(event) => update('regionReceivedDate', event.target.value)} /></label><label className="form-field">Quantity received<input type="number" required min="1" step="1" max={form.headOfficeDispatchQuantity || undefined} value={form.regionReceivedQuantity} onChange={(event) => update('regionReceivedQuantity', event.target.value)} placeholder="Quantity" /></label></div>
-          <div className="form-row"><label className="form-field">Received by at regional office<input required maxLength="100" value={form.regionReceivedBy} onChange={(event) => update('regionReceivedBy', event.target.value)} placeholder="Name and designation" /></label><label className="form-field">REC dispatch deadline<input type="date" required value={form.regionDispatchDeadline} onChange={(event) => update('regionDispatchDeadline', event.target.value)} /></label></div>
-
-
+          <div className="form-row"><label className="form-field">Expected quantity from Head Office<input readOnly value={form.headOfficeDispatchQuantity} /></label><label className="form-field">Actual quantity received<input type="number" required min="0" step="1" max={form.headOfficeDispatchQuantity || undefined} value={form.regionReceivedQuantity} onChange={(event) => update('regionReceivedQuantity', event.target.value)} /></label></div>
+          <div className="form-row"><label className="form-field">Date received<input type="date" required value={form.regionReceivedDate} onChange={(event) => update('regionReceivedDate', event.target.value)} /></label><label className="form-field">Received by at regional office<input required maxLength="100" value={form.regionReceivedBy} onChange={(event) => update('regionReceivedBy', event.target.value)} /></label></div>
+          <label className="form-field">REC dispatch deadline<input type="date" required value={form.regionDispatchDeadline} onChange={(event) => update('regionDispatchDeadline', event.target.value)} /></label>
+          {Number(form.regionReceivedQuantity) !== Number(form.headOfficeDispatchQuantity) && form.regionReceivedQuantity !== '' && <p className="form-error">Quantity discrepancy: {Number(form.headOfficeDispatchQuantity) - Number(form.regionReceivedQuantity)} item(s). The Head Office dispatcher will be asked to explain this difference.</p>}
         </>}
         {stage === 2 && <>
-          <label className="form-field">Local Board<select required value={form.localBoard} onChange={(event) => setForm((current) => ({ ...current, localBoard: event.target.value, recName: '' }))}><option value="">Select a local board</option>{boardOptions.map((board) => <option key={board}>{board}</option>)}</select></label>
-          <label className="form-field">REC<select required disabled={!form.localBoard} value={form.recName} onChange={(event) => update('recName', event.target.value)}><option value="">{form.localBoard ? 'Select an REC' : 'Select a local board first'}</option>{recOptions.map((row) => <option key={row.recName}>{row.recName}</option>)}</select></label>
-          <div className="form-row"><label className="form-field">Dispatch date to REC<input type="date" required value={form.recDispatchDate} onChange={(event) => update('recDispatchDate', event.target.value)} /></label><label className="form-field">Quantity dispatched<input type="number" required min="1" step="1" max={form.regionReceivedQuantity || undefined} value={form.forwardedQuantity} onChange={(event) => update('forwardedQuantity', event.target.value)} placeholder="Quantity" /></label></div>
-          <div className="form-row"><label className="form-field">Dispatched by at regional office<input required maxLength="100" value={form.regionDispatchedBy} onChange={(event) => update('regionDispatchedBy', event.target.value)} placeholder="Name and designation" /></label><label className="form-field">REC receipt deadline<input type="date" required value={form.recReceiptDeadline} onChange={(event) => update('recReceiptDeadline', event.target.value)} /></label></div>
-
-
+          <div className="form-row"><label className="form-field">Confirmed regional stock<input readOnly value={expectedStock} /></label><label className="form-field">Total allocated to RECs<input readOnly value={allocatedStock} /></label></div>
+          <p className="dialog-subtitle">Add one row for each REC. Each row generates its own secure acknowledgement link after saving.</p>
+          {allocations.map((item, index) => <section className="receipt-section-title" key={item.id} style={{ display: 'block', marginTop: 14 }}>
+            <b>REC dispatch {index + 1}</b>
+            <div className="form-row"><label className="form-field">Local Board<select required value={item.localBoard} onChange={(event) => updateAllocation(item.id, 'localBoard', event.target.value)}><option value="">Select local board</option>{boardOptions.map((board) => <option key={board}>{board}</option>)}</select></label><label className="form-field">REC<select required disabled={!item.localBoard} value={item.recName} onChange={(event) => updateAllocation(item.id, 'recName', event.target.value)}><option value="">Select REC</option>{recDirectory.filter((row) => row.region === form.region && row.localBoard === item.localBoard).map((row) => <option key={row.recName}>{row.recName}</option>)}</select></label></div>
+            <div className="form-row"><label className="form-field">Dispatch date<input type="date" required value={item.recDispatchDate} onChange={(event) => updateAllocation(item.id, 'recDispatchDate', event.target.value)} /></label><label className="form-field">Quantity dispatched<input type="number" min="1" step="1" required value={item.forwardedQuantity} onChange={(event) => updateAllocation(item.id, 'forwardedQuantity', event.target.value)} /></label></div>
+            <div className="form-row"><label className="form-field">Dispatched by<input required maxLength="100" value={item.regionDispatchedBy} onChange={(event) => updateAllocation(item.id, 'regionDispatchedBy', event.target.value)} /></label><label className="form-field">REC receipt deadline<input type="date" required value={item.recReceiptDeadline} onChange={(event) => updateAllocation(item.id, 'recReceiptDeadline', event.target.value)} /></label></div>
+            {allocations.length > 1 && <button type="button" className="cancel-button" onClick={() => setAllocations((current) => current.filter((row) => row.id !== item.id))}>Remove this REC row</button>}
+          </section>)}
+          <button type="button" className="receipt-launch-button" onClick={() => setAllocations((current) => [...current, { id: crypto.randomUUID(), localBoard: '', recName: '', recDispatchDate: today, forwardedQuantity: '', regionDispatchedBy: form.regionReceivedBy || '', recReceiptDeadline: '', publicToken: crypto.randomUUID() }])}><Plus size={15} />Add another REC</button>
+          {quantityError && <p className="form-error">{quantityError}</p>}
         </>}
-        {stage === 3 && <>
-          <div className="form-row"><label className="form-field">Region<input readOnly value={form.region} /></label><label className="form-field">REC<input readOnly value={form.recName} /></label></div>
-          <label className="form-field">Acknowledgement<select required value={form.recAcknowledgement} onChange={(event) => update('recAcknowledgement', event.target.value)}><option value="">Select acknowledgement</option><option value="received-within-deadline">Received within deadline</option><option value="received-after-deadline">Received after deadline</option><option value="not-received">Not received</option></select></label>
-          {form.recAcknowledgement !== 'not-received' && <>
-            <div className="form-row"><label className="form-field">Date received at REC<input type="date" required value={form.recReceivedDate} onChange={(event) => update('recReceivedDate', event.target.value)} /></label><label className="form-field">Quantity received<input type="number" required min="1" step="1" max={form.forwardedQuantity || undefined} value={form.recReceivedQuantity} onChange={(event) => update('recReceivedQuantity', event.target.value)} placeholder="Quantity" /></label></div>
-            <div className="form-row"><label className="form-field">Receiver name<input required maxLength="100" value={form.recReceivedName} onChange={(event) => update('recReceivedName', event.target.value)} placeholder="Full name" /></label><label className="form-field">Designation<input required maxLength="100" value={form.recReceivedDesignation} onChange={(event) => update('recReceivedDesignation', event.target.value)} placeholder="Role or designation" /></label></div>
-            <label className="form-field">Receiver email address<input type="email" required maxLength="254" value={form.recReceivedEmail} onChange={(event) => update('recReceivedEmail', event.target.value)} placeholder="name@example.com" /></label>
-          </>}
-
-
-          <label className="form-field">Notes<textarea rows="2" maxLength="300" value={form.notes} onChange={(event) => update('notes', event.target.value)} placeholder="Optional delivery notes or condition" /></label>
-        </>}
-        {quantityError && <p className="form-error">{quantityError}</p>}
-        <div className="dialog-actions receipt-dialog-actions"><button type="button" className="cancel-button" onClick={onClose}>Close</button><button type="submit" name="save-and-new" value="save-and-new" className="save-and-new-button" disabled={Boolean(quantityError)}><Plus size={15} />Save stage &amp; create another receipt</button><button type="submit" className="add-resource-button" disabled={Boolean(quantityError)}><FileText size={15} />{stage === 3 ? 'Complete receipt' : `Save and continue to stage ${stage + 2}`}</button></div>
+        {quantityError && stage !== 2 && <p className="form-error">{quantityError}</p>}
+        <div className="dialog-actions receipt-dialog-actions"><button type="button" className="cancel-button" onClick={onClose}>Close</button><button type="submit" className="add-resource-button" disabled={Boolean(quantityError)}>{stage === 2 ? 'Save REC dispatches & generate acknowledgement links' : 'Save and continue to stage ' + (stage + 2)}</button></div>
       </form>
     </section>
   </div>;
