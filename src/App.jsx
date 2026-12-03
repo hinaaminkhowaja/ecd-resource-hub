@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import {
-  ArrowDownToLine, BookOpen, Boxes, CalendarPlus, ChevronDown, CircleHelp,
+  ArrowDownToLine, BookOpen, Boxes, ChevronDown, CircleHelp,
   AlertTriangle, FileText, FolderOpen, LibraryBig, Pencil, Plus, Printer, Search,
   Settings2, Shapes, Sofa, Sparkles, Trash2, UsersRound, X, Activity,
 } from 'lucide-react';
@@ -90,35 +90,6 @@ function localDateString() {
   const date = new Date();
   date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
   return date.toISOString().slice(0, 10);
-}
-
-function escapeCalendarText(value) {
-  return String(value || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
-}
-
-function downloadCalendarReminder(receipt, stageNumber, label, deadline) {
-  const date = deadline.replaceAll('-', '');
-  const title = `${receipt.resourceName || 'ECD resource'} · ${label}`;
-  const description = `Receipt ${receipt.id} is due on ${deadline}. Region: ${receipt.region || 'not specified'}. REC: ${receipt.recName || 'not specified'}. Open ECD Resource Hub to update the receipt.`;
-  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const reminder = escapeCalendarText(title);
-  const calendar = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ECD Resource Hub//Receipt Reminders//EN', 'CALSCALE:GREGORIAN',
-    'BEGIN:VEVENT', `UID:${receipt.id}-stage-${stageNumber}@ecd-resource-hub`, `DTSTAMP:${stamp}`,
-    `DTSTART:${date}T090000`, `DTEND:${date}T091500`, `SUMMARY:${reminder}`,
-    `DESCRIPTION:${escapeCalendarText(description)}`,
-    'BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY', `DESCRIPTION:${reminder} is due tomorrow`, 'END:VALARM',
-    'BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', `DESCRIPTION:${reminder} is due soon`, 'END:VALARM',
-    'END:VEVENT', 'END:VCALENDAR', '',
-  ].join('\r\n');
-  const url = URL.createObjectURL(new Blob([calendar], { type: 'text/calendar;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${String(receipt.id).replace(/[^a-z0-9-_]/gi, '-')}-stage-${stageNumber}-reminder.ics`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function App({ user, onLogout }) {
@@ -334,7 +305,7 @@ function App({ user, onLogout }) {
 
         {panel === 'receipts' && <section className="panel-section">
           <div className="panel-action-row"><p>Create and manage four-stage receipts for resource deliveries.</p><button className="receipt-launch-button" onClick={() => { setEditingReceipt(null); setReceiptDialogOpen(true); }}><Plus size={17} />Create a delivery receipt</button></div>
-          {receipts.length > 0 ? <div className="history-list panel-receipt-list">{receipts.map((receipt) => <article className="delivery-workflow-item" key={receipt.id}><button className="history-row" onClick={() => { if ((receipt.stage ?? 4) >= 4) setSelectedReceipt(receipt); else { setEditingReceipt(receipt); setReceiptDialogOpen(true); } }}><span><b>{receipt.resourceName || receipt.resourceCategory || 'ECD resource'}</b><small>{receipt.region}{receipt.localBoard ? ' · ' + receipt.localBoard : ''}{receipt.recName ? ' · ' + receipt.recName : ''}</small></span><span className="history-quantity">{(receipt.stage ?? 4) >= 4 ? (receipt.recAcknowledgement === 'not-received' ? 'Not received · follow up' : receipt.recAcknowledgement === 'received-after-deadline' ? 'Received after deadline' : 'Complete') : 'Continue · stage ' + receipt.stage + ' of 4'}</span><span className="history-id">{receipt.id}</span></button>{receipt.publicToken && <div className="receipt-public-link"><span>REC acknowledgement link</span><a href={'/acknowledge/' + receipt.publicToken} target="_blank" rel="noreferrer">Open public form ↗</a><button type="button" onClick={() => { navigator.clipboard.writeText(window.location.origin + '/acknowledge/' + receipt.publicToken); setNotice('REC acknowledgement link copied.'); }}>Copy link</button></div>}<ReceiptTimeline receipt={receipt} />{user?.role === 'ADMIN' && <div className="receipt-admin-actions"><button type="button" className="delete-action" onClick={async () => { if (!window.confirm('Permanently delete delivery receipt ' + receipt.id + ' and its complete timeline? This cannot be undone.')) return; try { const response = await fetch('/api/receipts', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: receipt.id }) }); if (!response.ok) throw new Error(); setReceipts(current => current.filter(item => item.id !== receipt.id)); setNotice('Delivery receipt and timeline deleted.'); } catch { setNotice('Could not delete the delivery receipt. Please try again.'); } }}><Trash2 size={14} />Delete receipt &amp; timeline</button></div>}</article>)}</div> : <div className="empty-state"><FileText size={24} /><b>No delivery receipts yet</b><span>Create a receipt to record dispatch and acknowledgement at each stage.</span></div>}
+          {receipts.length > 0 ? <div className="history-list panel-receipt-list">{receipts.map((receipt) => <article className="delivery-workflow-item" key={receipt.id}><button className="history-row" onClick={() => { if (user?.role === 'ADMIN' || (receipt.stage ?? 4) >= 4) setSelectedReceipt(receipt); else { setEditingReceipt(receipt); setReceiptDialogOpen(true); } }}><span><b>{receipt.resourceName || receipt.resourceCategory || 'ECD resource'}</b><small>{receipt.region}{receipt.localBoard ? ' · ' + receipt.localBoard : ''}{receipt.recName ? ' · ' + receipt.recName : ''}</small></span><span className="history-quantity">{user?.role === 'ADMIN' ? 'View all four stages' : (receipt.stage ?? 4) >= 4 ? (receipt.recAcknowledgement === 'not-received' ? 'Not received · follow up' : receipt.recAcknowledgement === 'received-after-deadline' ? 'Received after deadline' : 'Complete') : 'Continue · stage ' + receipt.stage + ' of 4'}</span><span className="history-id">{receipt.id}</span></button>{receipt.publicToken && <div className="receipt-public-link"><span>REC acknowledgement link</span><a href={'/acknowledge/' + receipt.publicToken} target="_blank" rel="noreferrer">Open public form ↗</a><button type="button" onClick={() => { navigator.clipboard.writeText(window.location.origin + '/acknowledge/' + receipt.publicToken); setNotice('REC acknowledgement link copied.'); }}>Copy link</button></div>}<ReceiptTimeline receipt={receipt} />{user?.role === 'ADMIN' && <div className="receipt-admin-actions"><button type="button" className="delete-action" onClick={async () => { if (!window.confirm('Permanently delete delivery receipt ' + receipt.id + ' and its complete timeline? This cannot be undone.')) return; try { const response = await fetch('/api/receipts', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: receipt.id }) }); if (!response.ok) throw new Error(); setReceipts(current => current.filter(item => item.id !== receipt.id)); setNotice('Delivery receipt and timeline deleted.'); } catch { setNotice('Could not delete the delivery receipt. Please try again.'); } }}><Trash2 size={14} />Delete receipt &amp; timeline</button></div>}</article>)}</div> : <div className="empty-state"><FileText size={24} /><b>No delivery receipts yet</b><span>Create a receipt to record dispatch and acknowledgement at each stage.</span></div>}
         </section>}
         </></div>
       </div>}
@@ -1387,7 +1358,7 @@ function ReceiptTimeline({ receipt }) {
     const deadline = receipt[deadlineKeys[index]] || event?.deadline;
     const overdue = !event && deadline && deadline < today;
     const acknowledgement = event?.acknowledgement === 'not-received' ? ' · Not received' : event?.acknowledgement === 'received-after-deadline' ? ' · Received after deadline' : event?.acknowledgement === 'received-within-deadline' ? ' · Received within deadline' : '';
-    return <div className={`timeline-event stage-${index + 1} ${overdue ? 'overdue' : ''}`} key={label}><span className="timeline-marker">{event ? '✓' : index + 1}</span><div><b>{label}</b><small>{event ? `Completed ${new Date(event.completedAt).toLocaleString()}${acknowledgement}` : `Due ${deadline || 'not set'} · ${overdue ? 'OVERDUE' : deadline === today ? 'DUE TODAY' : 'Pending'}`}</small>{!event && deadline && !overdue && <button type="button" className="calendar-reminder-button" onClick={() => downloadCalendarReminder(receipt, index + 1, label, deadline)}><CalendarPlus size={13} />Add to calendar</button>}</div></div>;
+    return <div className={`timeline-event stage-${index + 1} ${overdue ? 'overdue' : ''}`} key={label}><span className="timeline-marker">{event ? '✓' : index + 1}</span><div><b>{label}</b><small>{event ? `Completed ${new Date(event.completedAt).toLocaleString()}${acknowledgement}` : `Due ${deadline || 'not set'} · ${overdue ? 'OVERDUE' : deadline === today ? 'DUE TODAY' : 'Pending'}`}</small></div></div>;
   })}</section>;
 }
 
@@ -1401,6 +1372,7 @@ function ReceiptPreview({ receipt, onClose }) {
       <div className="preview-toolbar"><span>Receipt saved · {receipt.id}</span><div><button className="print-button" onClick={() => window.print()}><Printer size={15} /> Print / Save PDF</button><button className="dialog-close" onClick={onClose} aria-label="Close"><X size={18} /></button></div></div>
       <article className="print-sheet" id="receipt-print-sheet">
         <div className="receipt-org">ITREB PAKISTAN · ECED RE DEPARTMENT</div>
+        <ReceiptTimeline receipt={receipt} />
         <h1 id="receipt-preview-title">Acknowledgement of Receipt</h1>
         <h2>{receipt.resourceName || 'Ibtida Guidebook'}</h2>
         <div className="receipt-number">Receipt No. <b>{receipt.id}</b></div>
