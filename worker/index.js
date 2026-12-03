@@ -347,11 +347,11 @@ export async function handleApi(request, env) {
         receipt.stage1Discrepancy = { ...receipt.stage1Discrepancy, reason, status: "explained", explainedBy: user.email, explainedAt: new Date().toISOString() };
         receipt.timeline = [...(Array.isArray(receipt.timeline) ? receipt.timeline : []), { stage: 2, event: "Head Office explained the regional receipt discrepancy", completedAt: new Date().toISOString(), explainedBy: user.email }];
       } else if (input.kind === "regional") {
-        if (isAdmin || receipt.region !== user.region) return json({ error: "Only the assigned regional office can respond to this REC shortage." }, 403);
+        if (!isAdmin && receipt.region !== user.region) return json({ error: "Only the assigned regional office can respond to this REC shortage." }, 403);
         const dispatches = Array.isArray(receipt.recDispatches) ? receipt.recDispatches : [];
         const index = dispatches.findIndex(item => item.id === String(input.allocationId || ""));
-        if (index < 0 || !dispatches[index].recAcknowledgement || Number(dispatches[index].recReceivedQuantity) >= Number(dispatches[index].forwardedQuantity) || (dispatches[index].regionDispatchedByEmail && String(dispatches[index].regionDispatchedByEmail).trim().toLowerCase() !== String(user.email || '').trim().toLowerCase())) return json({ error: "No unresolved shortage exists for this REC dispatch." }, 409);
-        dispatches[index] = { ...dispatches[index], senderExplanation: reason, senderExplanationBy: user.email, senderExplanationAt: new Date().toISOString(), senderExplanationStatus: "explained" };
+        if (index < 0 || !dispatches[index].recAcknowledgement || Number(dispatches[index].recReceivedQuantity) >= Number(dispatches[index].forwardedQuantity) || (!isAdmin && dispatches[index].regionDispatchedByEmail && String(dispatches[index].regionDispatchedByEmail).trim().toLowerCase() !== String(user.email || '').trim().toLowerCase())) return json({ error: "No unresolved shortage exists for this REC dispatch, or this account is not authorized." }, 409);
+        dispatches[index] = { ...dispatches[index], senderExplanation: reason, senderExplanationBy: user.email, senderExplanationRecordedFor: dispatches[index].regionDispatchedByEmail || dispatches[index].regionDispatchedBy || "Regional sender", senderExplanationRecordedByAdmin: isAdmin, senderExplanationAt: new Date().toISOString(), senderExplanationStatus: "explained" };
         receipt.recDispatches = dispatches;
         receipt.timeline = [...(Array.isArray(receipt.timeline) ? receipt.timeline : []), { stage: 4, allocationId: dispatches[index].id, event: "Regional sender explained the REC quantity discrepancy", completedAt: new Date().toISOString(), explainedBy: user.email }];
       } else if (input.kind === "regional-stock") {
