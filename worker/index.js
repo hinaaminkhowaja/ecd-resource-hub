@@ -286,6 +286,7 @@ export async function handleApi(request, env) {
             } else authorizedReceipt.stage1Discrepancy = null;
           }
           if (Number(receipt.stage) === 3) {
+            if (Number(existing.stage || 0) < 2 || !Number.isInteger(Number(existing.regionReceivedQuantity))) return json({ error: "Stage 2 regional receipt must be confirmed before dispatching resources to RECs." }, 409);
             const previousDispatches = Array.isArray(existing.recDispatches) ? existing.recDispatches : [];
             const submittedDispatches = Array.isArray(receipt.recDispatches) ? receipt.recDispatches : [];
             const submittedIds = new Set(submittedDispatches.map(item => item.id));
