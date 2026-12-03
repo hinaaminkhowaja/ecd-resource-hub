@@ -12,7 +12,7 @@ function PublicReceiptAcknowledgement() {
   return <main className="auth-page"><section className="login-card public-receipt-card"><div className="eyebrow">ITREB PAKISTAN · ECED RESOURCE DISTRIBUTION</div><h1>REC Delivery Acknowledgement</h1>{loading ? <p>Loading receipt details…</p> : !receipt ? <p role="alert">{message}</p> : <><dl className="public-receipt-details">{[['Receipt number',receipt.id],['Resource',receipt.resourceName],['Region',receipt.region],['Local Board',receipt.localBoard],['REC',receipt.recName],['Quantity dispatched to REC',receipt.forwardedQuantity],['Receipt deadline',receipt.recReceiptDeadline || 'Not specified']].map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>{submitted ? <p role="status">This receipt has already been acknowledged. Thank you.</p> : <form onSubmit={submit}><label className="form-field">Acknowledgement<select required value={form.acknowledgement} onChange={e => setForm(v => ({ ...v, acknowledgement: e.target.value }))}><option value="">Select acknowledgement</option><option value="received-within-deadline">Received within deadline</option><option value="received-after-deadline">Received after deadline</option><option value="not-received">Not received</option></select></label>{form.acknowledgement && form.acknowledgement !== 'not-received' && <><label className="form-field">Date received<input type="date" required value={form.receivedDate} onChange={e => setForm(v => ({ ...v, receivedDate: e.target.value }))}/></label><label className="form-field">Quantity received<input type="number" min="1" max={receipt.forwardedQuantity} step="1" required value={form.quantity} onChange={e => setForm(v => ({ ...v, quantity: e.target.value }))}/></label><label className="form-field">Receiver full name<input required maxLength="100" value={form.receiverName} onChange={e => setForm(v => ({ ...v, receiverName: e.target.value }))}/></label><label className="form-field">Designation<input required maxLength="100" value={form.designation} onChange={e => setForm(v => ({ ...v, designation: e.target.value }))}/></label></>}{message && <p role="alert">{message}</p>}<button className="add-resource-button" type="submit" disabled={!form.acknowledgement}>Submit acknowledgement</button></form>}</>}</section></main>;
 }
 
-export default function AuthGate() {\n  if (window.location.pathname.startsWith('/acknowledge/')) return <PublicReceiptAcknowledgement />;
+export default function AuthGate() {
   const [user,setUser]=useState(null);
   const [checking,setChecking]=useState(true);
   useEffect(()=>{
@@ -27,6 +27,7 @@ export default function AuthGate() {\n  if (window.location.pathname.startsWith(
     await fetch('/api/auth/logout',{method:'POST'}).catch(()=>{});
     setUser(null);
   }
+  if (window.location.pathname.startsWith('/acknowledge/')) return <PublicReceiptAcknowledgement />;
   if(checking)return <main className="auth-page"><p>Loading ECED Resource Hub…</p></main>;
   if(!user)return <LoginView onLogin={setUser}/>;
   return <App user={user} onLogout={logout}/>;
