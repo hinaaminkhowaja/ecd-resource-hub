@@ -158,7 +158,9 @@ export async function handleApi(request, env) {
       else Object.assign(receipt, result);
       receipt.recDispatches = dispatches;
       const allAcknowledged = dispatches.length > 0 && dispatches.every(item => item.status === "acknowledged" || item.recAcknowledgement);
-      if (allAcknowledged || (!dispatches.length && result.recAcknowledgement)) receipt.stage = 4;
+      const remainingStock = Number(receipt.physicalRemainingQuantity ?? 0);
+      if ((allAcknowledged && remainingStock === 0) || (!dispatches.length && result.recAcknowledgement)) receipt.stage = 4;
+      else receipt.stage = 3;
       receipt.updatedAt = completedAt;
       receipt.timeline = [...(Array.isArray(receipt.timeline) ? receipt.timeline : []), {
         stage: 4, allocationId: allocation?.id || "", recName: target.recName || receipt.recName,
@@ -276,8 +278,11 @@ export async function handleApi(request, env) {
               regionReceivedByEmail: user.email, regionDispatchDeadline: receipt.regionDispatchDeadline, timeline: receipt.timeline,
             };
             if (Number(authorizedReceipt.regionReceivedQuantity) !== Number(existing.headOfficeDispatchQuantity)) {
-              authorizedReceipt.stage1Discrepancy = { expectedQuantity: Number(existing.headOfficeDispatchQuantity), actualQuantity: Number(authorizedReceipt.regionReceivedQuantity), difference: Number(existing.headOfficeDispatchQuantity) - Number(authorizedReceipt.regionReceivedQuantity), reason: "", status: "awaiting-head-office-explanation" };
-            }
+              const expected = Number(existing.headOfficeDispatchQuantity), actual = Number(authorizedReceipt.regionReceivedQuantity);
+              const previous = existing.stage1Discrepancy;
+              authorizedReceipt.stage1Discrepancy = previous && previous.expectedQuantity === expected && previous.actualQuantity === actual
+                ? previous : { expectedQuantity: expected, actualQuantity: actual, difference: expected - actual, reason: "", status: "awaiting-head-office-explanation" };
+            } else authorizedReceipt.stage1Discrepancy = null;
           }
           if (Number(receipt.stage) === 3) {
             const dispatches = (Array.isArray(receipt.recDispatches) ? receipt.recDispatches : []).map(item => ({ ...item, regionDispatchedByEmail: user.email }));
@@ -286,10 +291,15 @@ export async function handleApi(request, env) {
             const physicalRemaining = Number(receipt.physicalRemainingQuantity);
             const expectedRemaining = Number(existing.regionReceivedQuantity) - total;
             if (!Number.isInteger(physicalRemaining) || physicalRemaining < 0) return json({ error: "Enter the physical regional stock remaining." }, 400);
+            const previousStockDiscrepancy = existing.stage2StockDiscrepancy;
+            const stockDiscrepancy = physicalRemaining !== expectedRemaining
+              ? (previousStockDiscrepancy && previousStockDiscrepancy.expectedQuantity === expectedRemaining && previousStockDiscrepancy.actualQuantity === physicalRemaining
+                ? previousStockDiscrepancy
+                : { expectedQuantity: expectedRemaining, actualQuantity: physicalRemaining, difference: expectedRemaining - physicalRemaining, reason: "", status: "awaiting-regional-explanation" })
+              : null;
             authorizedReceipt = {
               ...existing, stage: 3, recDispatches: dispatches, physicalRemainingQuantity: physicalRemaining,
-              stage2StockDiscrepancy: physicalRemaining !== expectedRemaining ? { expectedQuantity: expectedRemaining, actualQuantity: physicalRemaining, difference: expectedRemaining - physicalRemaining, reason: "", status: "awaiting-regional-explanation" } : null,
-              timeline: receipt.timeline,
+              stage2StockDiscrepancy: stockDiscrepancy, timeline: receipt.timeline,
             };
           }
         } else if (!existing && Number(receipt.stage) !== 1) {
