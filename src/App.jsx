@@ -227,6 +227,7 @@ function App({ user, onLogout }) {
     let receipt = {
       ...existing,
       ...form,
+      publicToken: existing?.publicToken || (Number(form.stage) >= 3 ? crypto.randomUUID() : ''),
       id: existingId || 'IBT-' + new Date().getFullYear() + '-' + String(Date.now()).slice(-6),
       createdAt: existing?.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString(),
