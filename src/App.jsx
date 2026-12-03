@@ -1342,9 +1342,9 @@ function ReceiptDialog({ initial, onClose, onSave }) {
       const commonDispatch = allocations[0] || {};
       next.recDispatches = allocations.filter((item) => item.localBoard && item.recName && Number.isInteger(Number(item.forwardedQuantity)) && Number(item.forwardedQuantity) > 0).map((item) => ({
         ...item,
-        recDispatchDate: item.recDispatchDate || commonDispatch.recDispatchDate,
-        regionDispatchedBy: item.regionDispatchedBy || commonDispatch.regionDispatchedBy,
-        recReceiptDeadline: item.recReceiptDeadline || commonDispatch.recReceiptDeadline,
+        recDispatchDate: commonDispatch.recDispatchDate || item.recDispatchDate,
+        regionDispatchedBy: commonDispatch.regionDispatchedBy || item.regionDispatchedBy,
+        recReceiptDeadline: commonDispatch.recReceiptDeadline || item.recReceiptDeadline,
         forwardedQuantity: Number(item.forwardedQuantity),
         recAcknowledgement: item.recAcknowledgement || '',
         recReceivedQuantity: item.recReceivedQuantity ?? null,
