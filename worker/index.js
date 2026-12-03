@@ -142,17 +142,15 @@ export async function handleApi(request, env) {
       const receiverName = String(input.receiverName || "").trim().slice(0,100);
       const designation = String(input.designation || "").trim().slice(0,100);
       const receiverEmail = String(input.receiverEmail || "").trim().toLowerCase().slice(0,254);
-      const shortageReason = String(input.shortageReason || "").trim().slice(0,1000);
       if (!["received-within-deadline","received-after-deadline","not-received"].includes(acknowledgement)) return json({ error: "Select a valid acknowledgement." }, 400);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(receivedDate) || !Number.isInteger(quantity) || quantity < 0 || quantity > expected || !receiverName || !designation || !validEmail(receiverEmail)) return json({ error: "Enter a valid date, actual quantity received, receiver name, designation and email. Quantity must be between zero and the dispatched quantity." }, 400);
       if ((quantity === 0 && acknowledgement !== "not-received") || (quantity > 0 && acknowledgement === "not-received")) return json({ error: "Select 'Not received' only when the actual quantity received is zero." }, 400);
-      if ((quantity !== expected || acknowledgement === "not-received") && !shortageReason) return json({ error: "Please explain the quantity difference or non-receipt." }, 400);
       const completedAt = new Date().toISOString();
       const result = {
         recAcknowledgement: quantity === 0 || acknowledgement === "not-received" ? "not-received" : acknowledgement,
         recReceivedDate: receivedDate, recReceivedQuantity: quantity, recReceivedName: receiverName,
         recReceivedDesignation: designation, recReceivedEmail: receiverEmail,
-        shortageReason, shortageReasonBy: receiverName, shortageReasonAt: shortageReason ? completedAt : "",
+        shortageReason: "",
         status: "acknowledged", acknowledgedAt: completedAt,
       };
       if (allocation) dispatches[allocationIndex] = { ...allocation, ...result };
