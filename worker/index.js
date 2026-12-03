@@ -270,6 +270,7 @@ export async function handleApi(request, env) {
           if (![2,3].includes(Number(receipt.stage)) || Number(receipt.stage) < Number(existing.stage || 1)) return json({ error: "Regional users can only confirm regional receipt and REC dispatch stages." }, 403);
           if (Number(receipt.regionReceivedQuantity) > Number(existing.headOfficeDispatchQuantity)) return json({ error: "Regional receipt quantity cannot exceed the Head Office dispatch." }, 400);
           if (Number(receipt.stage) === 2) {
+            if (existing.regionStaffEmail && existing.regionStaffEmail.toLowerCase() !== user.email.toLowerCase()) return json({ error: "Sign in with the regional staff email recorded by Head Office for this dispatch." }, 403);
             if (existing.regionReceivedByEmail && existing.regionReceivedByEmail !== user.email) return json({ error: "Only the regional staff member who recorded receipt can update this Stage 2 confirmation." }, 403);
             const receivedQuantity = Number(receipt.regionReceivedQuantity);
             if (!Number.isInteger(receivedQuantity) || receivedQuantity < 0 || receivedQuantity > Number(existing.headOfficeDispatchQuantity) || !/^\d{4}-\d{2}-\d{2}$/.test(String(receipt.regionReceivedDate || "")) || !String(receipt.regionReceivedBy || "").trim() || !/^\d{4}-\d{2}-\d{2}$/.test(String(receipt.regionDispatchDeadline || ""))) return json({ error: "Enter a valid received quantity, date, recipient and REC dispatch deadline." }, 400);
