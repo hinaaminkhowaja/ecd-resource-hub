@@ -350,7 +350,7 @@ export async function handleApi(request, env) {
         if (isAdmin || receipt.region !== user.region) return json({ error: "Only the assigned regional office can respond to this REC shortage." }, 403);
         const dispatches = Array.isArray(receipt.recDispatches) ? receipt.recDispatches : [];
         const index = dispatches.findIndex(item => item.id === String(input.allocationId || ""));
-        if (index < 0 || !dispatches[index].recAcknowledgement || Number(dispatches[index].recReceivedQuantity) >= Number(dispatches[index].forwardedQuantity) || (dispatches[index].regionDispatchedByEmail && dispatches[index].regionDispatchedByEmail !== user.email)) return json({ error: "No unresolved shortage exists for this REC dispatch." }, 409);
+        if (index < 0 || !dispatches[index].recAcknowledgement || Number(dispatches[index].recReceivedQuantity) >= Number(dispatches[index].forwardedQuantity) || (dispatches[index].regionDispatchedByEmail && String(dispatches[index].regionDispatchedByEmail).trim().toLowerCase() !== String(user.email || '').trim().toLowerCase())) return json({ error: "No unresolved shortage exists for this REC dispatch." }, 409);
         dispatches[index] = { ...dispatches[index], senderExplanation: reason, senderExplanationBy: user.email, senderExplanationAt: new Date().toISOString(), senderExplanationStatus: "explained" };
         receipt.recDispatches = dispatches;
         receipt.timeline = [...(Array.isArray(receipt.timeline) ? receipt.timeline : []), { stage: 4, allocationId: dispatches[index].id, event: "Regional sender explained the REC quantity discrepancy", completedAt: new Date().toISOString(), explainedBy: user.email }];
