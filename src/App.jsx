@@ -150,12 +150,8 @@ function App({ user, onLogout }) {
   useEffect(() => {
     let active = true;
     const syncReceipts = () => fetch('/api/receipts').then((response) => response.ok ? response.json() : null).then((data) => {
-      if (!active || !Array.isArray(data?.receipts) || data.receipts.length === 0) return;
-      setReceipts((current) => {
-        const merged = new Map(current.map((receipt) => [receipt.id, receipt]));
-        data.receipts.forEach((receipt) => merged.set(receipt.id, receipt));
-        return [...merged.values()].sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt));
-      });
+      if (!active || !Array.isArray(data?.receipts)) return;
+      setReceipts([...data.receipts].sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt)));
     }).catch(() => {});
     syncReceipts();
     const timer = window.setInterval(syncReceipts, 15_000);
@@ -198,7 +194,7 @@ function App({ user, onLogout }) {
     let receipt = {
       ...existing,
       ...form,
-      publicToken: existing?.publicToken || (Number(form.stage) >= 3 ? crypto.randomUUID() : ''),
+      publicToken: existing?.publicToken || (!(Array.isArray(form.recDispatches) && form.recDispatches.length) && Number(form.stage) >= 3 ? crypto.randomUUID() : ''),
       id: existingId || 'IBT-' + new Date().getFullYear() + '-' + String(Date.now()).slice(-6),
       createdAt: existing?.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -209,7 +205,8 @@ function App({ user, onLogout }) {
       const result = await response.json();
       receipt = result.receipt || receipt;
     } catch {
-      // Keep the receipt in the browser if the receipt service is offline.
+      setNotice('The delivery receipt could not be saved to the server. Please try again; no changes were confirmed.');
+      return;
     }
     setReceipts((current) => existingId
       ? current.map((item) => item.id === existingId ? receipt : item)
