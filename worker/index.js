@@ -310,6 +310,8 @@ export async function handleApi(request, env) {
           }
         } else if (!existing && Number(receipt.stage) !== 1) {
           return json({ error: "A new delivery receipt must begin at Stage 1." }, 400);
+        } else if (!existing && ( !receipt.resourceName || !receipt.region || !validEmail(String(receipt.regionStaffEmail || "")) || !Number.isInteger(Number(receipt.headOfficeDispatchQuantity)) || Number(receipt.headOfficeDispatchQuantity) < 1 || !/^\d{4}-\d{2}-\d{2}$/.test(String(receipt.headOfficeDispatchDate || "")) || !String(receipt.headOfficeDispatchedBy || "").trim() || !/^\d{4}-\d{2}-\d{2}$/.test(String(receipt.regionReceiptDeadline || "")))) {
+          return json({ error: "Complete the Head Office dispatch details, regional staff email and quantity." }, 400);
         }
         const { reminderEvents, ...record } = authorizedReceipt;
         if (isAdmin && !existing && Number(record.stage) === 1) record.headOfficeDispatchedByEmail = user.email;
@@ -336,6 +338,7 @@ export async function handleApi(request, env) {
       if (input.kind === "head-office") {
         if (!isAdmin || !receipt.stage1Discrepancy || (receipt.headOfficeDispatchedByEmail && receipt.headOfficeDispatchedByEmail !== user.email)) return json({ error: "Only the Head Office dispatcher can respond to this Stage 2 shortage." }, 403);
         receipt.stage1Discrepancy = { ...receipt.stage1Discrepancy, reason, status: "explained", explainedBy: user.email, explainedAt: new Date().toISOString() };
+        receipt.timeline = [...(Array.isArray(receipt.timeline) ? receipt.timeline : []), { stage: 2, event: "Head Office explained the regional receipt discrepancy", completedAt: new Date().toISOString(), explainedBy: user.email }];
       } else if (input.kind === "regional") {
         if (isAdmin || receipt.region !== user.region) return json({ error: "Only the assigned regional office can respond to this REC shortage." }, 403);
         const dispatches = Array.isArray(receipt.recDispatches) ? receipt.recDispatches : [];
@@ -343,9 +346,11 @@ export async function handleApi(request, env) {
         if (index < 0 || !dispatches[index].recAcknowledgement || Number(dispatches[index].recReceivedQuantity) >= Number(dispatches[index].forwardedQuantity) || (dispatches[index].regionDispatchedByEmail && dispatches[index].regionDispatchedByEmail !== user.email)) return json({ error: "No unresolved shortage exists for this REC dispatch." }, 409);
         dispatches[index] = { ...dispatches[index], senderExplanation: reason, senderExplanationBy: user.email, senderExplanationAt: new Date().toISOString(), senderExplanationStatus: "explained" };
         receipt.recDispatches = dispatches;
+        receipt.timeline = [...(Array.isArray(receipt.timeline) ? receipt.timeline : []), { stage: 4, allocationId: dispatches[index].id, event: "Regional sender explained the REC quantity discrepancy", completedAt: new Date().toISOString(), explainedBy: user.email }];
       } else if (input.kind === "regional-stock") {
         if (isAdmin || receipt.region !== user.region || !receipt.stage2StockDiscrepancy || (receipt.regionReceivedByEmail && receipt.regionReceivedByEmail !== user.email)) return json({ error: "Only the Stage 2 regional receiver can explain this stock discrepancy." }, 403);
         receipt.stage2StockDiscrepancy = { ...receipt.stage2StockDiscrepancy, reason, status: "explained", explainedBy: user.email, explainedAt: new Date().toISOString() };
+        receipt.timeline = [...(Array.isArray(receipt.timeline) ? receipt.timeline : []), { stage: 3, event: "Stage 2 regional receiver explained the Stage 3 stock discrepancy", completedAt: new Date().toISOString(), explainedBy: user.email }];
       } else return json({ error: "Select a valid explanation stage." }, 400);
       receipt.updatedAt = new Date().toISOString();
       await env.DB.prepare("UPDATE receipts SET record_json=?,updated_at=? WHERE id=?").bind(JSON.stringify(receipt), receipt.updatedAt, receipt.id).run();
