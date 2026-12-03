@@ -1397,7 +1397,9 @@ function ReceiptTimeline({ receipt }) {
       : event ? 'Completed ' + new Date(event.completedAt).toLocaleString()
       : deadline ? 'Due ' + deadline : 'Pending';
     return <div className={'timeline-event stage-' + (index + 1) + (overdue ? ' overdue' : '')} key={label}><span className="timeline-marker">{completed[index] ? '✓' : index + 1}</span><div><b>{label}</b><small>{completed[index] ? statusText : statusText + ' · ' + (overdue ? 'OVERDUE' : deadline === today ? 'DUE TODAY' : 'Pending')}</small></div></div>;
-  })}</section>;
+  })}
+    {(receipt.timeline || []).filter(item => /explained the|explained the REC|explained the regional/i.test(item.event || '')).map((item, index) => <div className="timeline-followup" key={(item.completedAt || '') + '-' + index}><b>{item.event}</b><small>{item.explainedBy || 'Responsible stage holder'} · {item.completedAt ? new Date(item.completedAt).toLocaleString() : ''}</small></div>)}
+  </section>;
 }
 
 function acknowledgementLabel(value) {
