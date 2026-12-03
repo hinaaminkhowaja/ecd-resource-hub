@@ -1279,7 +1279,7 @@ function ReceiptDialog({ initial, onClose, onSave }) {
     resourceCategory: 'Ibtida Guidebook', resourceName: 'Ibtida Guidebook',
     dispatchReference: '', headOfficeDispatchDate: today, headOfficeDispatchQuantity: '', headOfficeDispatchedBy: '', regionStaffEmail: '',
     region: '', regionReceivedDate: '', regionReceivedQuantity: '', regionReceivedBy: '', regionReceiptDeadline: '',
-    regionDispatchDeadline: '', physicalRemainingQuantity: initial?.physicalRemainingQuantity ?? (initial?.forwardedQuantity != null ? Number(initial.regionReceivedQuantity || 0) - Number(initial.forwardedQuantity || 0) : ''), stage2StockDiscrepancy: null, recDispatches: [], notes: '', timeline: [], ...initial,
+    regionDispatchDeadline: '', physicalRemainingQuantity: initial?.regionReceivedQuantity != null ? Number(initial.regionReceivedQuantity) - (initial?.recDispatches || (initial?.forwardedQuantity != null ? [{ forwardedQuantity: initial.forwardedQuantity }] : [])).reduce((sum, item) => sum + Number(item.forwardedQuantity || 0), 0) : '', stage2StockDiscrepancy: null, recDispatches: [], notes: '', timeline: [], ...initial,
   }));
   const [allocations, setAllocations] = useState(() => initial?.recDispatches?.length ? initial.recDispatches : initial?.forwardedQuantity != null ? [{
     id: crypto.randomUUID(), localBoard: initial.localBoard || '', recName: initial.recName || '', recDispatchDate: initial.recDispatchDate || today,
@@ -1304,13 +1304,21 @@ function ReceiptDialog({ initial, onClose, onSave }) {
         ? 'Enter the physical quantity remaining at the regional office.'
         : stage === 2 && allocations.some((item) => {
         const hasAnyDetails = Boolean(item.localBoard || item.recName || item.forwardedQuantity !== '' || item.recReceiptDeadline);
-        return hasAnyDetails && (!item.localBoard || !item.recName || !item.recDispatchDate || !Number.isInteger(Number(item.forwardedQuantity)) || Number(item.forwardedQuantity) < 1 || !item.regionDispatchedBy || !item.recReceiptDeadline);
+        const common = allocations[0] || {};
+        return hasAnyDetails && (!item.localBoard || !item.recName || !Number.isInteger(Number(item.forwardedQuantity)) || Number(item.forwardedQuantity) < 1 || !(item.recDispatchDate || common.recDispatchDate) || !(item.regionDispatchedBy || common.regionDispatchedBy) || !(item.recReceiptDeadline || common.recReceiptDeadline));
       })
         ? 'Complete or remove each REC row that you have started. Empty rows can be left for later.' : '';
 
   function update(field, value) { setForm((current) => ({ ...current, [field]: value })); }
   function updateAllocation(id, field, value) {
-    setAllocations((current) => current.map((item) => item.id === id ? { ...item, [field]: value, ...(field === 'localBoard' ? { recName: '' } : {}) } : item));
+    setAllocations((current) => {
+      const updated = current.map((item) => item.id === id ? { ...item, [field]: value, ...(field === 'localBoard' ? { recName: '' } : {}) } : item);
+      if (field === 'forwardedQuantity') {
+        const total = updated.reduce((sum, item) => sum + (Number(item.forwardedQuantity) || 0), 0);
+        setForm((currentForm) => ({ ...currentForm, physicalRemainingQuantity: Number(currentForm.regionReceivedQuantity || 0) - total }));
+      }
+      return updated;
+    });
   }
   function submit(event) {
     event.preventDefault();
@@ -1326,7 +1334,18 @@ function ReceiptDialog({ initial, onClose, onSave }) {
       } : null;
     }
     if (stage === 2) {
-      next.recDispatches = allocations.filter((item) => item.localBoard && item.recName && item.recDispatchDate && Number.isInteger(Number(item.forwardedQuantity)) && Number(item.forwardedQuantity) > 0 && item.regionDispatchedBy && item.recReceiptDeadline).map((item) => ({ ...item, forwardedQuantity: Number(item.forwardedQuantity), recAcknowledgement: item.recAcknowledgement || '', recReceivedQuantity: item.recReceivedQuantity ?? null, shortageReason: item.shortageReason || '', status: item.recAcknowledgement ? 'acknowledged' : 'awaiting-rec-acknowledgement' }));
+      const commonDispatch = allocations[0] || {};
+      next.recDispatches = allocations.filter((item) => item.localBoard && item.recName && Number.isInteger(Number(item.forwardedQuantity)) && Number(item.forwardedQuantity) > 0).map((item) => ({
+        ...item,
+        recDispatchDate: item.recDispatchDate || commonDispatch.recDispatchDate,
+        regionDispatchedBy: item.regionDispatchedBy || commonDispatch.regionDispatchedBy,
+        recReceiptDeadline: item.recReceiptDeadline || commonDispatch.recReceiptDeadline,
+        forwardedQuantity: Number(item.forwardedQuantity),
+        recAcknowledgement: item.recAcknowledgement || '',
+        recReceivedQuantity: item.recReceivedQuantity ?? null,
+        shortageReason: item.shortageReason || '',
+        status: item.recAcknowledgement ? 'acknowledged' : 'awaiting-rec-acknowledgement',
+      }));
       if (!next.recDispatches.length) {
         window.alert('Complete at least one REC dispatch before saving. You can leave the remaining stock for a later dispatch.');
         return;
@@ -1366,14 +1385,14 @@ function ReceiptDialog({ initial, onClose, onSave }) {
           {allocations.map((item, index) => <section className="receipt-section-title" key={item.id} style={{ display: 'block', marginTop: 14 }}>
             <b>REC dispatch {index + 1}</b>
             <div className="form-row"><label className="form-field">Local Board<select value={item.localBoard} onChange={(event) => updateAllocation(item.id, 'localBoard', event.target.value)}><option value="">Select local board</option>{boardOptions.map((board) => <option key={board}>{board}</option>)}</select></label><label className="form-field">REC<select disabled={!item.localBoard} value={item.recName} onChange={(event) => updateAllocation(item.id, 'recName', event.target.value)}><option value="">Select REC</option>{recDirectory.filter((row) => row.region === form.region && row.localBoard === item.localBoard).map((row) => <option key={row.recName}>{row.recName}</option>)}</select></label></div>
-            <div className="form-row"><label className="form-field">Dispatch date<input type="date" value={item.recDispatchDate} onChange={(event) => updateAllocation(item.id, 'recDispatchDate', event.target.value)} /></label><label className="form-field">Quantity dispatched<input type="number" min="1" step="1" value={item.forwardedQuantity} onChange={(event) => updateAllocation(item.id, 'forwardedQuantity', event.target.value)} /></label></div>
-            <div className="form-row"><label className="form-field">Dispatched by<input maxLength="100" value={item.regionDispatchedBy} onChange={(event) => updateAllocation(item.id, 'regionDispatchedBy', event.target.value)} /></label><label className="form-field">REC receipt deadline<input type="date" value={item.recReceiptDeadline} onChange={(event) => updateAllocation(item.id, 'recReceiptDeadline', event.target.value)} /></label></div>
+            <div className="form-row"><label className="form-field">Quantity dispatched<input type="number" min="1" step="1" value={item.forwardedQuantity} onChange={(event) => updateAllocation(item.id, 'forwardedQuantity', event.target.value)} /></label></div>
+            {index === 0 && <><div className="form-row"><label className="form-field">Dispatch date<input type="date" value={item.recDispatchDate} onChange={(event) => updateAllocation(item.id, 'recDispatchDate', event.target.value)} /></label><label className="form-field">REC receipt deadline<input type="date" value={item.recReceiptDeadline} onChange={(event) => updateAllocation(item.id, 'recReceiptDeadline', event.target.value)} /></label></div><label className="form-field">Dispatched by<input maxLength="100" value={item.regionDispatchedBy} onChange={(event) => updateAllocation(item.id, 'regionDispatchedBy', event.target.value)} /></label></>}
             {allocations.length > 1 && !initial?.recDispatches?.some((saved) => saved.id === item.id) && <button type="button" className="cancel-button" onClick={() => setAllocations((current) => current.filter((row) => row.id !== item.id))}>Remove this REC row</button>}
           </section>)}
           <button type="button" className="receipt-launch-button" onClick={() => setAllocations((current) => [...current, { id: crypto.randomUUID(), localBoard: '', recName: '', recDispatchDate: today, forwardedQuantity: '', regionDispatchedBy: form.regionReceivedBy || '', recReceiptDeadline: '', publicToken: crypto.randomUUID() }])}><Plus size={15} />Add another REC</button>
           <div className="receipt-stock-summary">
             <div className="form-row"><label className="form-field">Confirmed regional stock<input readOnly value={expectedStock} /></label><label className="form-field">Total allocated to RECs<input readOnly value={allocatedStock} /></label></div>
-            <div className="form-row"><label className="form-field">Expected stock remaining<input readOnly value={expectedStock - allocatedStock} /></label><label className="form-field">Physical stock remaining<input type="number" required min="0" step="1" value={form.physicalRemainingQuantity} onChange={(event) => update('physicalRemainingQuantity', event.target.value)} /></label></div>
+            <div className="form-row"><label className="form-field">Expected stock remaining<input readOnly value={expectedStock - allocatedStock} /></label><label className="form-field">Physical stock remaining<input type="number" min="0" step="1" value={form.physicalRemainingQuantity} onChange={(event) => update('physicalRemainingQuantity', event.target.value)} /></label></div>
             {form.physicalRemainingQuantity !== '' && Number(form.physicalRemainingQuantity) !== expectedStock - allocatedStock && <p className="form-error">Regional stock discrepancy: {expectedStock - allocatedStock - Number(form.physicalRemainingQuantity)} item(s). The Stage 2 regional receiver will be asked to explain.</p>}
           </div>
           {quantityError && <p className="form-error">{quantityError}</p>}
