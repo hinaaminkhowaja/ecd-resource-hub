@@ -5,7 +5,7 @@ import LoginView from './LoginView.jsx';
 function PublicReceiptAcknowledgement() {
   const token = window.location.pathname.split('/').filter(Boolean).pop();
   const [receipt, setReceipt] = useState(null);
-  const [form, setForm] = useState({ acknowledgement: '', receivedDate: new Date().toISOString().slice(0,10), quantity: '', receiverName: '', designation: '', receiverEmail: '', shortageReason: '' });
+  const [form, setForm] = useState({ acknowledgement: '', receivedDate: new Date().toISOString().slice(0,10), quantity: '', receiverName: '', designation: '', receiverEmail: '' });
   const [message, setMessage] = useState(''); const [loading, setLoading] = useState(true); const [submitted, setSubmitted] = useState(false);
   useEffect(() => { fetch('/api/public/receipt/' + encodeURIComponent(token)).then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'This link is unavailable.'); setReceipt(data.receipt); if (data.receipt.recAcknowledgement) setSubmitted(true); }).catch(error => setMessage(error.message)).finally(() => setLoading(false)); }, [token]);
   const expected = Number(receipt?.forwardedQuantity || 0);
@@ -31,9 +31,8 @@ function PublicReceiptAcknowledgement() {
         <label className="form-field">Receiving / reporting person's full name<input required maxLength="100" value={form.receiverName} onChange={e => setForm(v => ({ ...v, receiverName: e.target.value }))}/></label>
         <label className="form-field">Designation<input required maxLength="100" value={form.designation} onChange={e => setForm(v => ({ ...v, designation: e.target.value }))}/></label>
         <label className="form-field">Receiver / reporting person's email<input type="email" required maxLength="254" value={form.receiverEmail} onChange={e => setForm(v => ({ ...v, receiverEmail: e.target.value }))} placeholder="name@example.com"/></label>
-        {discrepancy && <label className="form-field">Reason for quantity difference<textarea required rows="3" maxLength="1000" value={form.shortageReason} onChange={e => setForm(v => ({ ...v, shortageReason: e.target.value }))} placeholder="Explain the shortage or non-receipt"/></label>}
         {message && <p role="alert">{message}</p>}
-        <button className="add-resource-button" type="submit" disabled={!form.acknowledgement || form.quantity === '' || (discrepancy && form.shortageReason.trim().length < 5)}>Submit acknowledgement</button>
+        <button className="add-resource-button" type="submit" disabled={!form.acknowledgement || form.quantity === ''}>Submit acknowledgement</button>
       </form>}
     </>}
   </section></main>;
