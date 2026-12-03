@@ -262,22 +262,38 @@ export async function handleApi(request, env) {
         if (!receipt?.id || !Number.isInteger(Number(receipt.stage)) || Number(receipt.stage) < 1 || Number(receipt.stage) > 4) return json({ error: "Receipt details are incomplete." }, 400);
         const existingRow = await env.DB.prepare("SELECT record_json FROM receipts WHERE id=?").bind(String(receipt.id)).first();
         const existing = existingRow ? JSON.parse(existingRow.record_json) : null;
+        let authorizedReceipt = receipt;
         if (!isAdmin) {
-          if (!existing || existing.region !== user.region || !["REGIONAL", "REGION", "USER"].includes(String(user.role).toUpperCase())) return json({ error: "You can only update delivery receipts assigned to your region." }, 403);
+          if (!existing || existing.region !== user.region || user.role !== "REGION") return json({ error: "You can only update delivery receipts assigned to your region." }, 403);
           if (![2,3].includes(Number(receipt.stage)) || Number(receipt.stage) < Number(existing.stage || 1)) return json({ error: "Regional users can only confirm regional receipt and REC dispatch stages." }, 403);
           if (Number(receipt.regionReceivedQuantity) > Number(existing.headOfficeDispatchQuantity)) return json({ error: "Regional receipt quantity cannot exceed the Head Office dispatch." }, 400);
-          if (Number(receipt.stage) >= 3) {
+          if (Number(receipt.stage) === 2) {
+            authorizedReceipt = {
+              ...existing, stage: 2, regionReceivedDate: receipt.regionReceivedDate,
+              regionReceivedQuantity: Number(receipt.regionReceivedQuantity), regionReceivedBy: receipt.regionReceivedBy,
+              regionDispatchDeadline: receipt.regionDispatchDeadline, timeline: receipt.timeline,
+            };
+            if (Number(authorizedReceipt.regionReceivedQuantity) !== Number(existing.headOfficeDispatchQuantity)) {
+              authorizedReceipt.stage1Discrepancy = { expectedQuantity: Number(existing.headOfficeDispatchQuantity), actualQuantity: Number(authorizedReceipt.regionReceivedQuantity), difference: Number(existing.headOfficeDispatchQuantity) - Number(authorizedReceipt.regionReceivedQuantity), reason: "", status: "awaiting-head-office-explanation" };
+            }
+          }
+          if (Number(receipt.stage) === 3) {
             const dispatches = Array.isArray(receipt.recDispatches) ? receipt.recDispatches : [];
             const total = dispatches.reduce((sum, item) => sum + Number(item.forwardedQuantity || 0), 0);
-            if (!dispatches.length || dispatches.some(item => !item.publicToken || !Number.isInteger(Number(item.forwardedQuantity)) || Number(item.forwardedQuantity) < 1) || total > Number(receipt.regionReceivedQuantity)) return json({ error: "REC dispatch quantities must be valid and cannot exceed confirmed regional stock." }, 400);
-          }
-          if (Number(receipt.stage) === 2 && Number(receipt.regionReceivedQuantity) !== Number(existing.headOfficeDispatchQuantity)) {
-            receipt.stage1Discrepancy = { expectedQuantity: Number(existing.headOfficeDispatchQuantity), actualQuantity: Number(receipt.regionReceivedQuantity), difference: Number(existing.headOfficeDispatchQuantity) - Number(receipt.regionReceivedQuantity), reason: "", status: "awaiting-head-office-explanation" };
+            if (!dispatches.length || dispatches.some(item => !item.publicToken || !Number.isInteger(Number(item.forwardedQuantity)) || Number(item.forwardedQuantity) < 1) || total > Number(existing.regionReceivedQuantity)) return json({ error: "REC dispatch quantities must be valid and cannot exceed confirmed regional stock." }, 400);
+            const physicalRemaining = Number(receipt.physicalRemainingQuantity);
+            const expectedRemaining = Number(existing.regionReceivedQuantity) - total;
+            if (!Number.isInteger(physicalRemaining) || physicalRemaining < 0) return json({ error: "Enter the physical regional stock remaining." }, 400);
+            authorizedReceipt = {
+              ...existing, stage: 3, recDispatches: dispatches, physicalRemainingQuantity: physicalRemaining,
+              stage2StockDiscrepancy: physicalRemaining !== expectedRemaining ? { expectedQuantity: expectedRemaining, actualQuantity: physicalRemaining, difference: expectedRemaining - physicalRemaining, reason: "", status: "awaiting-regional-explanation" } : null,
+              timeline: receipt.timeline,
+            };
           }
         } else if (!existing && Number(receipt.stage) !== 1) {
           return json({ error: "A new delivery receipt must begin at Stage 1." }, 400);
         }
-        const { reminderEvents, ...record } = receipt;
+        const { reminderEvents, ...record } = authorizedReceipt;
         record.timeline = (Array.isArray(receipt.timeline) ? receipt.timeline : []).filter(event => event.kind !== "reminder").map(event => {
           const { senderEmail, receiverEmail, notifyEmails, emailedTo, emailStatus, emailError, ...stageEvent } = event;
           return stageEvent;
@@ -308,6 +324,9 @@ export async function handleApi(request, env) {
         if (index < 0 || !dispatches[index].recAcknowledgement || Number(dispatches[index].recReceivedQuantity) >= Number(dispatches[index].forwardedQuantity)) return json({ error: "No unresolved shortage exists for this REC dispatch." }, 409);
         dispatches[index] = { ...dispatches[index], senderExplanation: reason, senderExplanationBy: user.email, senderExplanationAt: new Date().toISOString(), senderExplanationStatus: "explained" };
         receipt.recDispatches = dispatches;
+      } else if (input.kind === "regional-stock") {
+        if (isAdmin || receipt.region !== user.region || !receipt.stage2StockDiscrepancy) return json({ error: "Only the assigned regional office can explain the Stage 3 stock discrepancy." }, 403);
+        receipt.stage2StockDiscrepancy = { ...receipt.stage2StockDiscrepancy, reason, status: "explained", explainedBy: user.email, explainedAt: new Date().toISOString() };
       } else return json({ error: "Select a valid explanation stage." }, 400);
       receipt.updatedAt = new Date().toISOString();
       await env.DB.prepare("UPDATE receipts SET record_json=?,updated_at=? WHERE id=?").bind(JSON.stringify(receipt), receipt.updatedAt, receipt.id).run();
