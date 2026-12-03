@@ -17,7 +17,6 @@ import './management.css';
 import './receipts.css';
 
 const RESOURCE_STORAGE_KEY = 'ecd-resource-hub.resources';
-const RECEIPT_STORAGE_KEY = 'ecd-resource-hub.ibtida-receipts';
 const SYSTEM_RESOURCE_ID = 'ibtida-guidebook';
 const receiptCategories = ['Ibtida Guidebook', 'Curriculum', 'Activity Books', 'Plans', 'Furniture', 'Resource Kits'];
 
@@ -94,7 +93,7 @@ function localDateString() {
 
 function App({ user, onLogout }) {
   const [resources, setResources] = useState(() => readLocalList(RESOURCE_STORAGE_KEY));
-  const [receipts, setReceipts] = useState(() => readLocalList(RECEIPT_STORAGE_KEY));
+  const [receipts, setReceipts] = useState([]);
   const [requests, setRequests] = useState(() => readLocalList('ecd-resource-hub.requests'));
   const [ibtidaClassroomRecords, setIbtidaClassroomRecords] = useState([]);
   const [accessEnrollmentData, setAccessEnrollmentData] = useState(null);
@@ -127,10 +126,6 @@ function App({ user, onLogout }) {
   useEffect(() => {
     window.localStorage.setItem(RESOURCE_STORAGE_KEY, JSON.stringify(resources));
   }, [resources]);
-
-  useEffect(() => {
-    window.localStorage.setItem(RECEIPT_STORAGE_KEY, JSON.stringify(receipts));
-  }, [receipts]);
 
   useEffect(() => {
     window.localStorage.setItem('ecd-resource-hub.requests', JSON.stringify(requests));
