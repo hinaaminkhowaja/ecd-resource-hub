@@ -1319,6 +1319,12 @@ function ReceiptDialog({ initial, onClose, onSave }) {
       setForm((currentForm) => ({ ...currentForm, physicalRemainingQuantity: Number(currentForm.regionReceivedQuantity || 0) - total }));
     }
   }
+  function removeAllocation(id) {
+    const updated = allocations.filter((item) => item.id !== id);
+    setAllocations(updated);
+    const total = updated.reduce((sum, item) => sum + (Number(item.forwardedQuantity) || 0), 0);
+    setForm((currentForm) => ({ ...currentForm, physicalRemainingQuantity: Number(currentForm.regionReceivedQuantity || 0) - total }));
+  }
   function submit(event) {
     event.preventDefault();
     if (quantityError) return;
@@ -1386,7 +1392,7 @@ function ReceiptDialog({ initial, onClose, onSave }) {
             <div className="form-row"><label className="form-field">Local Board<select value={item.localBoard} onChange={(event) => updateAllocation(item.id, 'localBoard', event.target.value)}><option value="">Select local board</option>{boardOptions.map((board) => <option key={board}>{board}</option>)}</select></label><label className="form-field">REC<select disabled={!item.localBoard} value={item.recName} onChange={(event) => updateAllocation(item.id, 'recName', event.target.value)}><option value="">Select REC</option>{recDirectory.filter((row) => row.region === form.region && row.localBoard === item.localBoard).map((row) => <option key={row.recName}>{row.recName}</option>)}</select></label></div>
             <div className="form-row"><label className="form-field">Quantity dispatched<input type="number" min="1" step="1" value={item.forwardedQuantity} onChange={(event) => updateAllocation(item.id, 'forwardedQuantity', event.target.value)} /></label></div>
             {index === 0 && <><div className="form-row"><label className="form-field">Dispatch date<input type="date" value={item.recDispatchDate} onChange={(event) => updateAllocation(item.id, 'recDispatchDate', event.target.value)} /></label><label className="form-field">REC receipt deadline<input type="date" value={item.recReceiptDeadline} onChange={(event) => updateAllocation(item.id, 'recReceiptDeadline', event.target.value)} /></label></div><label className="form-field">Dispatched by<input maxLength="100" value={item.regionDispatchedBy} onChange={(event) => updateAllocation(item.id, 'regionDispatchedBy', event.target.value)} /></label></>}
-            {allocations.length > 1 && !initial?.recDispatches?.some((saved) => saved.id === item.id) && <button type="button" className="cancel-button" onClick={() => setAllocations((current) => current.filter((row) => row.id !== item.id))}>Remove this REC row</button>}
+            {allocations.length > 1 && !initial?.recDispatches?.some((saved) => saved.id === item.id) && <button type="button" className="cancel-button" onClick={() => removeAllocation(item.id)}>Remove this REC row</button>}
           </section>)}
           <button type="button" className="receipt-launch-button" onClick={() => setAllocations((current) => [...current, { id: crypto.randomUUID(), localBoard: '', recName: '', recDispatchDate: today, forwardedQuantity: '', regionDispatchedBy: form.regionReceivedBy || '', recReceiptDeadline: '', publicToken: crypto.randomUUID() }])}><Plus size={15} />Add another REC</button>
           <div className="receipt-stock-summary">
