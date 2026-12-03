@@ -1279,7 +1279,8 @@ function ReceiptDialog({ initial, onClose, onSave }) {
     resourceCategory: 'Ibtida Guidebook', resourceName: 'Ibtida Guidebook',
     dispatchReference: '', headOfficeDispatchDate: today, headOfficeDispatchQuantity: '', headOfficeDispatchedBy: '', regionStaffEmail: '',
     region: '', regionReceivedDate: '', regionReceivedQuantity: '', regionReceivedBy: '', regionReceiptDeadline: '',
-    regionDispatchDeadline: '', physicalRemainingQuantity: initial?.regionReceivedQuantity != null ? Number(initial.regionReceivedQuantity) - (initial?.recDispatches || (initial?.forwardedQuantity != null ? [{ forwardedQuantity: initial.forwardedQuantity }] : [])).reduce((sum, item) => sum + Number(item.forwardedQuantity || 0), 0) : '', stage2StockDiscrepancy: null, recDispatches: [], notes: '', timeline: [], ...initial,
+    regionDispatchDeadline: '', stage2StockDiscrepancy: null, recDispatches: [], notes: '', timeline: [], ...initial,
+    physicalRemainingQuantity: initial?.regionReceivedQuantity != null ? Number(initial.regionReceivedQuantity) - (initial?.recDispatches || (initial?.forwardedQuantity != null ? [{ forwardedQuantity: initial.forwardedQuantity }] : [])).reduce((sum, item) => sum + Number(item.forwardedQuantity || 0), 0) : (initial?.physicalRemainingQuantity ?? ''),
   }));
   const [allocations, setAllocations] = useState(() => initial?.recDispatches?.length ? initial.recDispatches : initial?.forwardedQuantity != null ? [{
     id: crypto.randomUUID(), localBoard: initial.localBoard || '', recName: initial.recName || '', recDispatchDate: initial.recDispatchDate || today,
@@ -1311,14 +1312,12 @@ function ReceiptDialog({ initial, onClose, onSave }) {
 
   function update(field, value) { setForm((current) => ({ ...current, [field]: value })); }
   function updateAllocation(id, field, value) {
-    setAllocations((current) => {
-      const updated = current.map((item) => item.id === id ? { ...item, [field]: value, ...(field === 'localBoard' ? { recName: '' } : {}) } : item);
-      if (field === 'forwardedQuantity') {
-        const total = updated.reduce((sum, item) => sum + (Number(item.forwardedQuantity) || 0), 0);
-        setForm((currentForm) => ({ ...currentForm, physicalRemainingQuantity: Number(currentForm.regionReceivedQuantity || 0) - total }));
-      }
-      return updated;
-    });
+    const updated = allocations.map((item) => item.id === id ? { ...item, [field]: value, ...(field === 'localBoard' ? { recName: '' } : {}) } : item);
+    setAllocations(updated);
+    if (field === 'forwardedQuantity') {
+      const total = updated.reduce((sum, item) => sum + (Number(item.forwardedQuantity) || 0), 0);
+      setForm((currentForm) => ({ ...currentForm, physicalRemainingQuantity: Number(currentForm.regionReceivedQuantity || 0) - total }));
+    }
   }
   function submit(event) {
     event.preventDefault();
