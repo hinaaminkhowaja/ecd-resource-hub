@@ -338,8 +338,9 @@ export async function handleApi(request, env) {
       const input = await body(request);
       const receiptId = String(input.receiptId || "").trim();
       const reason = String(input.reason || "").trim().slice(0,1000);
+      const resolutionNote = String(input.resolutionNote || "").trim().slice(0,1000);
       const resolving = input.action === "resolve";
-      if (!receiptId || (!resolving && reason.length < 5)) return json({ error: resolving ? "Receipt ID is required." : "Enter an explanation of at least five characters." }, 400);
+      if (!receiptId || (resolving ? resolutionNote.length < 5 : reason.length < 5)) return json({ error: resolving ? "Describe how the discrepancy was resolved in at least five characters." : "Enter an explanation of at least five characters." }, 400);
       const row = await env.DB.prepare("SELECT record_json FROM receipts WHERE id=?").bind(receiptId).first();
       if (!row) return json({ error: "Receipt not found." }, 404);
       const receipt = JSON.parse(row.record_json);
@@ -347,19 +348,19 @@ export async function handleApi(request, env) {
         const now = new Date().toISOString();
         if (input.kind === "head-office") {
           if (!isAdmin || !receipt.stage1Discrepancy?.reason || (receipt.headOfficeDispatchedByEmail && receipt.headOfficeDispatchedByEmail !== user.email)) return json({ error: "Only the authorized Head Office dispatcher can resolve this explanation." }, 403);
-          receipt.stage1Discrepancy = { ...receipt.stage1Discrepancy, status: "resolved", resolvedBy: user.email, resolvedAt: now };
+          receipt.stage1Discrepancy = { ...receipt.stage1Discrepancy, status: "resolved", resolutionNote, resolvedBy: user.email, resolvedAt: now };
         } else if (input.kind === "regional-stock") {
           if (isAdmin || receipt.region !== user.region || !receipt.stage2StockDiscrepancy?.reason || (receipt.regionReceivedByEmail && receipt.regionReceivedByEmail !== user.email)) return json({ error: "Only the Stage 2 regional receiver can resolve this explanation." }, 403);
-          receipt.stage2StockDiscrepancy = { ...receipt.stage2StockDiscrepancy, status: "resolved", resolvedBy: user.email, resolvedAt: now };
+          receipt.stage2StockDiscrepancy = { ...receipt.stage2StockDiscrepancy, status: "resolved", resolutionNote, resolvedBy: user.email, resolvedAt: now };
         } else if (input.kind === "regional") {
           if (!isAdmin && receipt.region !== user.region) return json({ error: "Only the assigned regional office can resolve this explanation." }, 403);
           const dispatches = Array.isArray(receipt.recDispatches) ? receipt.recDispatches : [];
           const index = dispatches.findIndex(item => item.id === String(input.allocationId || ""));
           if (index < 0 || !dispatches[index].senderExplanation || (!isAdmin && dispatches[index].regionDispatchedByEmail && String(dispatches[index].regionDispatchedByEmail).trim().toLowerCase() !== String(user.email || "").trim().toLowerCase())) return json({ error: "Only the responsible regional sender can resolve this explanation." }, 403);
-          dispatches[index] = { ...dispatches[index], senderExplanationStatus: "resolved", senderExplanationResolvedBy: user.email, senderExplanationResolvedAt: now };
+          dispatches[index] = { ...dispatches[index], senderExplanationStatus: "resolved", senderResolutionNote: resolutionNote, senderExplanationResolvedBy: user.email, senderExplanationResolvedAt: now };
           receipt.recDispatches = dispatches;
         } else return json({ error: "Select a valid explanation stage." }, 400);
-        receipt.timeline = [...(Array.isArray(receipt.timeline) ? receipt.timeline : []), { stage: input.kind === "head-office" ? 2 : input.kind === "regional-stock" ? 3 : 4, allocationId: input.allocationId || "", event: "Discrepancy explanation marked as resolved", completedAt: now, resolvedBy: user.email }];
+        receipt.timeline = [...(Array.isArray(receipt.timeline) ? receipt.timeline : []), { stage: input.kind === "head-office" ? 2 : input.kind === "regional-stock" ? 3 : 4, allocationId: input.allocationId || "", event: "Discrepancy explanation marked as resolved", resolutionNote, completedAt: now, resolvedBy: user.email }];
       } else if (input.kind === "head-office") {
         if (!isAdmin || !receipt.stage1Discrepancy || (receipt.headOfficeDispatchedByEmail && receipt.headOfficeDispatchedByEmail !== user.email)) return json({ error: "Only the Head Office dispatcher can respond to this Stage 2 shortage." }, 403);
         receipt.stage1Discrepancy = { ...receipt.stage1Discrepancy, reason, status: "explained", explainedBy: user.email, explainedAt: new Date().toISOString() };
