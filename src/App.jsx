@@ -1388,6 +1388,7 @@ function ReceiptPreview({ receipt, onClose }) {
           <tr><th>Regional dispatcher</th><td>{receipt.regionDispatchedBy}</td><th>REC received date</th><td>{receipt.recAcknowledgement === 'not-received' ? '—' : receipt.recReceivedDate}</td></tr>
           <tr><th>REC acknowledgement</th><td>{acknowledgementLabel(receipt.recAcknowledgement)}</td><th>Quantity received</th><td>{receipt.recAcknowledgement === 'not-received' ? '—' : receipt.recReceivedQuantity}</td></tr>
           <tr><th>Receiver name</th><td>{receipt.recReceivedName || '—'}</td><th>Designation</th><td>{receipt.recReceivedDesignation || '—'}</td></tr>
+          <tr><th>Receiver email</th><td colSpan="3">{receipt.recReceivedEmail || '—'}</td></tr>
 
 
 
