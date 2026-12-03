@@ -20,3 +20,6 @@
 
 
 .receipt-discrepancy{display:grid;gap:5px;padding:12px 14px;border:1px solid #e7a49a;border-left:4px solid #bd493b;border-radius:10px;background:#fff4f1;color:#7c2e25;font-size:12px}.receipt-discrepancy b{font-size:13px}.receipt-discrepancy-label{color:#a83227;font-size:11px}.receipt-public-link{flex-wrap:wrap}.receipt-public-link>span{flex:1 1 100%}.receipt-public-link>strong{font-size:11px}
+
+
+.timeline-followup{grid-column:1/-1;display:grid;gap:3px;padding:9px 12px;border:1px solid #d7e4d9;border-radius:9px;background:#f5faf6;color:#315d3e;font-size:11px}.timeline-followup small{color:#63776a;font-size:10px}
