@@ -113,6 +113,33 @@ export async function handleApi(request, env) {
     return user ? json({ user }) : json({ error: "Not signed in." }, 401);
   }
 
+  const publicReceiptMatch = path.match(/^\/api\/public\/receipt\/([a-f0-9-]{36})$/i);
+  if (publicReceiptMatch) {
+    const token = publicReceiptMatch[1];
+    const row = await env.DB.prepare("SELECT record_json FROM receipts WHERE json_extract(record_json, '$.publicToken')=?").bind(token).first();
+    if (!row) return json({ error: "This acknowledgement link is invalid or unavailable." }, 404);
+    const receipt = JSON.parse(row.record_json);
+    if (request.method === "GET") return json({ receipt: { id: receipt.id, resourceName: receipt.resourceName, region: receipt.region, localBoard: receipt.localBoard, recName: receipt.recName, forwardedQuantity: receipt.forwardedQuantity, recReceiptDeadline: receipt.recReceiptDeadline, recAcknowledgement: receipt.recAcknowledgement || "" } });
+    if (request.method === "POST") {
+      if ((Number(receipt.stage) || 0) < 3) return json({ error: "The regional office has not dispatched this receipt to the REC yet." }, 409);
+      if (receipt.recAcknowledgement) return json({ error: "This receipt has already been acknowledged. Contact your regional office for corrections." }, 409);
+      const input = await body(request);
+      const acknowledgement = String(input.acknowledgement || "");
+      const received = acknowledgement !== "not-received";
+      const receivedDate = String(input.receivedDate || "");
+      const quantity = Number(input.quantity);
+      const receiverName = String(input.receiverName || "").trim().slice(0,100);
+      const designation = String(input.designation || "").trim().slice(0,100);
+      if (!["received-within-deadline","received-after-deadline","not-received"].includes(acknowledgement)) return json({ error: "Select a valid acknowledgement." }, 400);
+      if (received && (!/^\d{4}-\d{2}-\d{2}$/.test(receivedDate) || !Number.isInteger(quantity) || quantity < 1 || quantity > Number(receipt.forwardedQuantity) || !receiverName || !designation)) return json({ error: "Enter a valid date, quantity, receiver name and designation. Quantity cannot exceed the dispatched amount." }, 400);
+      receipt.recAcknowledgement = acknowledgement; receipt.recReceivedDate = received ? receivedDate : ""; receipt.recReceivedQuantity = received ? quantity : 0; receipt.recReceivedName = receiverName; receipt.recReceivedDesignation = designation; receipt.stage = 4; receipt.updatedAt = new Date().toISOString();
+      receipt.timeline = [...(Array.isArray(receipt.timeline) ? receipt.timeline : []), { stage: 4, event: acknowledgement === "not-received" ? "REC reported the resource was not received" : "REC confirmed receipt through public acknowledgement link", completedAt: receipt.updatedAt, status: acknowledgement, acknowledgement }];
+      await env.DB.prepare("UPDATE receipts SET record_json=?,updated_at=? WHERE id=?").bind(JSON.stringify(receipt), receipt.updatedAt, String(receipt.id)).run();
+      return json({ ok: true, message: "Your acknowledgement has been submitted." });
+    }
+    return json({ error: "Method not allowed." }, 405);
+  }
+
   if (path.startsWith("/api/")) {
     const user = await requireUser(request, env);
     if (!user) return json({ error: "Please sign in to continue." }, 401);
@@ -188,6 +215,13 @@ export async function handleApi(request, env) {
       if (request.method === "GET") {
         const { results } = await env.DB.prepare("SELECT record_json FROM receipts ORDER BY updated_at DESC").all();
         return json({ receipts: results.map(row => JSON.parse(row.record_json)) });
+      }
+      if (request.method === "DELETE") {
+        const input = await body(request);
+        const receiptId = String(input.id || "").trim();
+        if (!receiptId) return json({ error: "Receipt ID is required." }, 400);
+        await env.DB.prepare("DELETE FROM receipts WHERE id=?").bind(receiptId).run();
+        return json({ ok: true });
       }
       if (request.method === "POST") {
         const input = await body(request);
