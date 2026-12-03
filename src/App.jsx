@@ -1268,7 +1268,7 @@ function ReceiptDialog({ initial, onClose, onSave }) {
     dispatchReference: '', headOfficeDispatchDate: today, headOfficeDispatchQuantity: '', headOfficeDispatchedBy: '',
     region: '', regionReceivedDate: '', regionReceivedQuantity: '', regionReceivedBy: '', regionReceiptDeadline: '',
     localBoard: '', recName: '', recDispatchDate: '', forwardedQuantity: '', regionDispatchedBy: '', regionDispatchDeadline: '',
-    recReceivedDate: '', recReceivedQuantity: '', recReceivedName: '', recReceivedDesignation: '', recAcknowledgement: '', recReceiptDeadline: '', notes: '', timeline: [],
+    recReceivedDate: '', recReceivedQuantity: '', recReceivedName: '', recReceivedDesignation: '', recReceivedEmail: '', recAcknowledgement: '', recReceiptDeadline: '', notes: '', timeline: [],
     ...initial,
   }));
   const boardOptions = useMemo(() => [...new Set(recDirectory.filter((row) => row.region === form.region).map((row) => row.localBoard))].sort(), [form.region]);
@@ -1337,6 +1337,7 @@ function ReceiptDialog({ initial, onClose, onSave }) {
           {form.recAcknowledgement !== 'not-received' && <>
             <div className="form-row"><label className="form-field">Date received at REC<input type="date" required value={form.recReceivedDate} onChange={(event) => update('recReceivedDate', event.target.value)} /></label><label className="form-field">Quantity received<input type="number" required min="1" step="1" max={form.forwardedQuantity || undefined} value={form.recReceivedQuantity} onChange={(event) => update('recReceivedQuantity', event.target.value)} placeholder="Quantity" /></label></div>
             <div className="form-row"><label className="form-field">Receiver name<input required maxLength="100" value={form.recReceivedName} onChange={(event) => update('recReceivedName', event.target.value)} placeholder="Full name" /></label><label className="form-field">Designation<input required maxLength="100" value={form.recReceivedDesignation} onChange={(event) => update('recReceivedDesignation', event.target.value)} placeholder="Role or designation" /></label></div>
+            <label className="form-field">Receiver email address<input type="email" required maxLength="254" value={form.recReceivedEmail} onChange={(event) => update('recReceivedEmail', event.target.value)} placeholder="name@example.com" /></label>
           </>}
 
 
