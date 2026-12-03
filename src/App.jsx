@@ -1284,9 +1284,17 @@ function ReceiptDialog({ initial, onClose, onSave }) {
     resourceCategory: 'Ibtida Guidebook', resourceName: 'Ibtida Guidebook',
     dispatchReference: '', headOfficeDispatchDate: today, headOfficeDispatchQuantity: '', headOfficeDispatchedBy: '', regionStaffEmail: '',
     region: '', regionReceivedDate: '', regionReceivedQuantity: '', regionReceivedBy: '', regionReceiptDeadline: '',
-    regionDispatchDeadline: '', physicalRemainingQuantity: '', stage2StockDiscrepancy: null, recDispatches: [], notes: '', timeline: [], ...initial,
+    regionDispatchDeadline: '', physicalRemainingQuantity: initial?.physicalRemainingQuantity ?? (initial?.forwardedQuantity != null ? Number(initial.regionReceivedQuantity || 0) - Number(initial.forwardedQuantity || 0) : ''), stage2StockDiscrepancy: null, recDispatches: [], notes: '', timeline: [], ...initial,
   }));
-  const [allocations, setAllocations] = useState(() => initial?.recDispatches?.length ? initial.recDispatches : [{
+  const [allocations, setAllocations] = useState(() => initial?.recDispatches?.length ? initial.recDispatches : initial?.forwardedQuantity != null ? [{
+    id: crypto.randomUUID(), localBoard: initial.localBoard || '', recName: initial.recName || '', recDispatchDate: initial.recDispatchDate || today,
+    forwardedQuantity: initial.forwardedQuantity, regionDispatchedBy: initial.regionDispatchedBy || '', recReceiptDeadline: initial.recReceiptDeadline || '',
+    publicToken: initial.publicToken || crypto.randomUUID(), recAcknowledgement: initial.recAcknowledgement || '',
+    recReceivedQuantity: initial.recReceivedQuantity ?? null, recReceivedDate: initial.recReceivedDate || '',
+    recReceivedName: initial.recReceivedName || '', recReceivedDesignation: initial.recReceivedDesignation || '',
+    recReceivedEmail: initial.recReceivedEmail || '', shortageReason: initial.shortageReason || '',
+    status: initial.recAcknowledgement ? 'acknowledged' : 'awaiting-rec-acknowledgement',
+  }] : [{
     id: crypto.randomUUID(), localBoard: '', recName: '', recDispatchDate: today, forwardedQuantity: '', regionDispatchedBy: '', recReceiptDeadline: '', publicToken: crypto.randomUUID(),
   }]);
   const stepNames = ['Head Office dispatch', 'Region receipt', 'Region dispatch to multiple RECs'];
