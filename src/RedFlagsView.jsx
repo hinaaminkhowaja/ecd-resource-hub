@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
-import { FileSpreadsheet, Printer } from 'lucide-react';
+import { FileSpreadsheet } from 'lucide-react';
 import { CLASS_GROUPS, classMatches } from './RecAnalysisViews.jsx';
 import './red-flags.css';
 
@@ -242,16 +242,57 @@ export default function RedFlagsView({ records, user }) {
       && (!search || [item.recName,item.recCode,item.reason,item.region,item.localBoard,item.name,item.designation].join(' ').toLowerCase().includes(search));
   });
   const selectedSavedReason = filteredSavedReasons.find((item) => item.key === selectedSavedKey) || reasonRows.find((item) => item.key === selectedSavedKey);
-  function downloadReasonsExcel() {
-    const rows = reasonRows.map((item) => ({ Region:item.region||'', 'Local Board':item.localBoard||'', REC:item.recName||item.recCode||'', 'REC Code':item.recCode||'', 'Assessment View':item.view==='previous'?'Previous class gaps':'Quarter gaps', Classes:Array.isArray(item.classes)?item.classes.join(', '):'', Reason:item.reason||'', 'Added by':item.name||'', Designation:item.designation||'', 'User email':item.submittedBy||'', 'Last updated':item.updatedAt?new Date(item.updatedAt).toLocaleString():'' }));
-    const sheet=XLSX.utils.json_to_sheet(rows.length?rows:[{Message:'No reasons have been saved yet.'}]);
-    sheet['!cols']=[{wch:22},{wch:26},{wch:32},{wch:12},{wch:22},{wch:24},{wch:60},{wch:24},{wch:24},{wch:32},{wch:22}];
-    const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,'REC Reasons');
-    XLSX.writeFile(book,'ECED_Enrolment_Red_Flag_Reasons.xlsx');
+  function viewTopTenExcel() {
+    const rows = [];
+    shownRegions.forEach((rg) => {
+      const selected = selectBalancedTopTen(byRegion[rg] || []);
+      selected.forEach((rec, index) => {
+        const reasonKey = [view, rec.recCode, 'REC'].join('::');
+        const savedReason = reasons[reasonKey] || {};
+        const classReasons = rec.variances.map((entry) => {
+          const legacy = reasons[[view, entry.r.recCode, entry.r.classCode || entry.r.className].join('::')];
+          return legacy ? entry.r.className + ': ' + legacy.reason : '';
+        }).filter(Boolean);
+        rows.push({
+          Region: regionName(rg),
+          Rank: index + 1,
+          'Local Board': rec.localBoard || 'Unassigned',
+          'REC Code': rec.recCode || '',
+          'REC Name': rec.recName || '',
+          'Zero Q4': rec.zero ? 'Yes' : 'No',
+          'Worst decline': lostPct(rec.worstPct),
+          'Total children lost': Math.round(rec.totalDrop),
+          Classes: rec.variances.map((entry) => entry.r.className).join(', '),
+          'Class-wise variance details': rec.variances.map((entry) => entry.r.className + ': ' + entry.line + ' (' + lostPct(entry.pct) + ', ' + lost(entry.drop) + ' children)').join(' | '),
+          'Reason / context': savedReason.reason || classReasons.join(' | '),
+          'Added by': savedReason.name || '',
+          Designation: savedReason.designation || '',
+          'Last updated': savedReason.updatedAt ? new Date(savedReason.updatedAt).toLocaleString() : '',
+        });
+      });
+    });
+    const sheet = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Message: 'No RECs match the current app filters.' }]);
+    sheet['!cols'] = [{wch:20},{wch:8},{wch:28},{wch:12},{wch:34},{wch:12},{wch:16},{wch:18},{wch:24},{wch:75},{wch:65},{wch:24},{wch:24},{wch:22}];
+    sheet['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(rows.length, 1), c: 13 } }) };
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, sheet, view === 'previous' ? 'Previous Class Gaps' : 'Quarter Gaps');
+    const filters = [
+      'View: ' + (view === 'previous' ? 'Previous class gaps' : 'Quarter gaps'),
+      'Region: ' + (region ? regionName(region) : 'All regions'),
+      'Local Board: ' + (localBoard || 'All local boards'),
+      'Class / group: ' + (group || 'All classes and groups'),
+      'Flag threshold: ' + threshold + '%',
+      'Selection: Top 10 RECs per region using the same balanced severity ranking as the app.',
+      'Saved REC reasons are included automatically at the time this Excel file is created.',
+    ];
+    const info = XLSX.utils.aoa_to_sheet([['ECD Resource Hub – Enrolment Red Flags'], ...filters.map((item) => [item])]);
+    info['!cols'] = [{wch:110}];
+    XLSX.utils.book_append_sheet(book, info, 'Filters and Notes');
+    XLSX.writeFile(book, 'ECED_Resource_Hub_Top10_RECs_' + (view === 'previous' ? 'Previous_Class_Gaps' : 'Quarter_Gaps') + '.xlsx');
   }
 
   return <div className="rf">
-    <div className="rf-downloads"><div><button type="button" className="rf-saved-count" aria-expanded={savedReasonsOpen} onClick={() => setSavedReasonsOpen((open) => !open)}>Saved reasons: {reasonRows.length} <span>{savedReasonsOpen ? 'Hide saved reasons ↑' : 'View / filter saved reasons ↓'}</span></button><span>{user?.role === 'ADMIN' ? 'All regions' : user?.region?.replace(/_\d+$/,'')}</span></div><button type="button" onClick={downloadReasonsExcel}><FileSpreadsheet size={16}/>Download Excel</button><button type="button" onClick={()=>window.print()}><Printer size={16}/>Download PDF</button></div>
+    <div className="rf-downloads"><div><button type="button" className="rf-saved-count" aria-expanded={savedReasonsOpen} onClick={() => setSavedReasonsOpen((open) => !open)}>Saved reasons: {reasonRows.length} <span>{savedReasonsOpen ? 'Hide saved reasons ↑' : 'View / filter saved reasons ↓'}</span></button><span>{user?.role === 'ADMIN' ? 'All regions' : user?.region?.replace(/_\d+$/,'')}</span></div><button type="button" onClick={viewTopTenExcel}><FileSpreadsheet size={16}/>View Excel</button></div>
     {savedReasonsOpen && <section className="rf-saved-manager">
       <div className="rf-saved-manager-heading"><div><b>Saved variance reasons</b><span>{filteredSavedReasons.length} of {reasonRows.length} saved reasons</span></div><button type="button" onClick={() => setSavedReasonsOpen(false)}>Close</button></div>
       <div className="rf-saved-filters">
@@ -360,8 +401,8 @@ export default function RedFlagsView({ records, user }) {
         </section>;
       })}
     </div>
-    <p className="ra-foot">RECs are ranked by their highest percentage decline (most severe first). All flagged class variances for a REC are grouped together; add one shared reason and contributor details beneath the REC. Reasons are saved in the Codespace project data folder.</p>
+    <p className="ra-foot">RECs are ranked by their highest percentage decline (most severe first). All flagged class variances for a REC are grouped together; add one shared reason and contributor details beneath the REC. Reasons are saved securely and are included automatically in the Excel export.</p>
     {saveMessage && <p className="ra-foot" role="status">{saveMessage}</p>}
-    <section className="rf-print-report"><h1>ECED Resource Hub — Enrolment Red-Flag Reasons</h1><p>Saved reasons for {user?.role === 'ADMIN' ? 'all regions' : (user?.region || 'assigned region')}</p><table><thead><tr><th>Region</th><th>Local Board</th><th>REC</th><th>View</th><th>Class(es)</th><th>Reason</th><th>Name</th><th>Designation</th><th>Updated</th></tr></thead><tbody>{reasonRows.map((item)=><tr key={item.key}><td>{item.region||''}</td><td>{item.localBoard||''}</td><td>{item.recName||item.recCode||''}</td><td>{item.view==='previous'?'Previous class gaps':'Quarter gaps'}</td><td>{Array.isArray(item.classes)?item.classes.join(', '):''}</td><td>{item.reason||''}</td><td>{item.name||''}</td><td>{item.designation||''}</td><td>{item.updatedAt?new Date(item.updatedAt).toLocaleString():''}</td></tr>)}</tbody></table></section>
+
   </div>;
 }
