@@ -102,6 +102,7 @@ export default function RedFlagsView({ records, user }) {
   const [reasonDrafts, setReasonDrafts] = useState({});
   const [saveMessage, setSaveMessage] = useState('');
   const [savedReasonsOpen, setSavedReasonsOpen] = useState(false);
+  const [topTenOpen, setTopTenOpen] = useState(false);
   const [savedRegionFilter, setSavedRegionFilter] = useState('');
   const [savedBoardFilter, setSavedBoardFilter] = useState('');
   const [savedViewFilter, setSavedViewFilter] = useState('');
@@ -242,7 +243,7 @@ export default function RedFlagsView({ records, user }) {
       && (!search || [item.recName,item.recCode,item.reason,item.region,item.localBoard,item.name,item.designation].join(' ').toLowerCase().includes(search));
   });
   const selectedSavedReason = filteredSavedReasons.find((item) => item.key === selectedSavedKey) || reasonRows.find((item) => item.key === selectedSavedKey);
-  function viewTopTenExcel() {
+  const topTenRows = useMemo(() => {
     const rows = [];
     shownRegions.forEach((rg) => {
       const selected = selectBalancedTopTen(byRegion[rg] || []);
@@ -271,9 +272,13 @@ export default function RedFlagsView({ records, user }) {
         });
       });
     });
-    const sheet = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Message: 'No RECs match the current app filters.' }]);
+    return rows;
+  }, [shownRegions, byRegion, view, reasons]);
+
+  function downloadTopTenExcel() {
+    const sheet = XLSX.utils.json_to_sheet(topTenRows.length ? topTenRows : [{ Message: 'No RECs match the current app filters.' }]);
     sheet['!cols'] = [{wch:20},{wch:8},{wch:28},{wch:12},{wch:34},{wch:12},{wch:16},{wch:18},{wch:24},{wch:75},{wch:65},{wch:24},{wch:24},{wch:22}];
-    sheet['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(rows.length, 1), c: 13 } }) };
+    sheet['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(topTenRows.length, 1), c: 13 } }) };
     const book = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(book, sheet, view === 'previous' ? 'Previous Class Gaps' : 'Quarter Gaps');
     const filters = [
@@ -292,7 +297,8 @@ export default function RedFlagsView({ records, user }) {
   }
 
   return <div className="rf">
-    <div className="rf-downloads"><div><button type="button" className="rf-saved-count" aria-expanded={savedReasonsOpen} onClick={() => setSavedReasonsOpen((open) => !open)}>Saved reasons: {reasonRows.length} <span>{savedReasonsOpen ? 'Hide saved reasons ↑' : 'View / filter saved reasons ↓'}</span></button><span>{user?.role === 'ADMIN' ? 'All regions' : user?.region?.replace(/_\d+$/,'')}</span></div><button type="button" onClick={viewTopTenExcel}><FileSpreadsheet size={16}/>View Excel</button></div>
+    <div className="rf-downloads"><div><button type="button" className="rf-saved-count" aria-expanded={savedReasonsOpen} onClick={() => setSavedReasonsOpen((open) => !open)}>Saved reasons: {reasonRows.length} <span>{savedReasonsOpen ? 'Hide saved reasons ↑' : 'View / filter saved reasons ↓'}</span></button><span>{user?.role === 'ADMIN' ? 'All regions' : user?.region?.replace(/_\d+$/,'')}</span></div><div className="rf-export-actions"><button type="button" onClick={() => setTopTenOpen((open) => !open)}>{topTenOpen ? "Hide view" : "View"}</button><button type="button" onClick={downloadTopTenExcel}><FileSpreadsheet size={16}/>Download Excel</button></div></div>
+    {topTenOpen && <section className="rf-topten-preview"><div className="rf-topten-heading"><div><b>Top 10 RECs per region</b><span>{topTenRows.length} REC records · Same filters and ranking as the app</span></div><button type="button" onClick={() => setTopTenOpen(false)}>Close</button></div><div className="rf-topten-table-wrap"><table><thead><tr>{['Region','Rank','Local Board','REC Code','REC Name','Zero Q4','Worst decline','Total children lost','Classes','Class-wise variance details','Reason / context','Added by','Designation','Last updated'].map((heading) => <th key={heading}>{heading}</th>)}</tr></thead><tbody>{topTenRows.length ? topTenRows.map((row, index) => <tr key={row.Region + '-' + row['REC Code'] + '-' + index}>{['Region','Rank','Local Board','REC Code','REC Name','Zero Q4','Worst decline','Total children lost','Classes','Class-wise variance details','Reason / context','Added by','Designation','Last updated'].map((field) => <td key={field}>{row[field] ?? ''}</td>)}</tr>) : <tr><td colSpan="14">No RECs match the current app filters.</td></tr>}</tbody></table></div></section>}
     {savedReasonsOpen && <section className="rf-saved-manager">
       <div className="rf-saved-manager-heading"><div><b>Saved variance reasons</b><span>{filteredSavedReasons.length} of {reasonRows.length} saved reasons</span></div><button type="button" onClick={() => setSavedReasonsOpen(false)}>Close</button></div>
       <div className="rf-saved-filters">
