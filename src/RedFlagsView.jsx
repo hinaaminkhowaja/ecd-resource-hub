@@ -15,6 +15,34 @@ const lost = (n) => '−' + Math.abs(Math.round(n)).toLocaleString();
 const lostPct = (p) => '−' + Math.abs(p).toFixed(1) + '%';
 const regionName = (r) => r.replace(/_\d+$/, '');
 
+// Select the most severe RECs while giving each Local Board first representation.
+function selectBalancedTopTen(recs) {
+  const severityOrder = (a, b) =>
+    Number(b.zero) - Number(a.zero)
+    || a.worstPct - b.worstPct
+    || b.totalDrop - a.totalDrop
+    || String(a.recCode || a.recName || '').localeCompare(String(b.recCode || b.recName || ''), undefined, { numeric: true, sensitivity: 'base' });
+
+  const ranked = [...recs].sort(severityOrder);
+  const firstFromEachBoard = [];
+  const additionalFromBoards = [];
+  const seenBoards = new Set();
+
+  ranked.forEach((rec) => {
+    const board = String(rec.localBoard || 'Unassigned').trim() || 'Unassigned';
+    if (!seenBoards.has(board)) {
+      seenBoards.add(board);
+      firstFromEachBoard.push(rec);
+    } else {
+      additionalFromBoards.push(rec);
+    }
+  });
+
+  return [...firstFromEachBoard, ...additionalFromBoards]
+    .slice(0, 10)
+    .sort(severityOrder);
+}
+
 export function buildPrevious(records, threshold) {
   const out = [];
   records.forEach((r) => {
@@ -192,7 +220,7 @@ export default function RedFlagsView({ records, user }) {
       rec.zero = rec.zero || e.zero;
     });
     Object.keys(grouped).forEach((key) => {
-      grouped[key] = Object.values(grouped[key]).sort((a, b) => String(a.localBoard || '').localeCompare(String(b.localBoard || ''), undefined, { numeric: true, sensitivity: 'base' }) || String(a.recCode || a.recName || '').localeCompare(String(b.recCode || b.recName || ''), undefined, { numeric: true, sensitivity: 'base' }));
+      grouped[key] = Object.values(grouped[key]).sort((a, b) => Number(b.zero) - Number(a.zero) || a.worstPct - b.worstPct || b.totalDrop - a.totalDrop || String(a.recCode || a.recName || '').localeCompare(String(b.recCode || b.recName || ''), undefined, { numeric: true, sensitivity: 'base' }));
     });
     return grouped;
   }, [entries]);
@@ -273,7 +301,7 @@ export default function RedFlagsView({ records, user }) {
     <div className={'rf-regions' + (shownRegions.length === 1 ? ' is-single' : '')}>
       {shownRegions.map((rg) => {
         const list = byRegion[rg] || [];
-        const items = list.slice(0, 10);
+        const items = selectBalancedTopTen(list);
         const regionLost = list.reduce((a, rec) => a + rec.totalDrop, 0);
         const crit = list.filter((rec) => rec.zero).length;
         const regionTone = Math.max(0, REGION_ORDER.indexOf(rg));
