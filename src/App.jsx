@@ -1447,7 +1447,7 @@ function ReceiptTimeline({ receipt }) {
   const today = localDateString();
   const dispatches = Array.isArray(receipt.recDispatches) ? receipt.recDispatches : [];
   const completed = [true, Number(receipt.stage || 0) >= 2, Number(receipt.stage || 0) >= 3, dispatches.length > 0 ? dispatches.every(item => item.recAcknowledgement || item.status === 'acknowledged') : Number(receipt.stage || 0) >= 4];
-  return <section className="receipt-timeline"><div className={'receipt-timeline-region region-' + regionColor}><span className="receipt-region-kicker">DELIVERY REGION</span><div className="receipt-region-main"><b>{regionName}</b><small>{regionCode}</small></div></div><h3>Delivery timeline</h3>{labels.map((label, index) => {
+  return <section className="receipt-timeline"><div className={'receipt-timeline-region region-' + regionColor}><span className="receipt-region-kicker">DELIVERY REGION</span><div className="receipt-region-main"><b>{regionName}</b><small>{regionCode}</small></div></div><div className="timeline-head"><h3>Delivery timeline</h3><span className="timeline-progress-text">{completed.filter(Boolean).length} of 4 stages complete</span><div className="timeline-progress" aria-hidden="true"><i style={{ width: (completed.filter(Boolean).length / 4 * 100) + '%' }} /></div></div>{labels.map((label, index) => {
     const event = (receipt.timeline || []).find((item) => item.stage === index + 1 && item.kind !== 'reminder');
     const deadline = receipt[deadlineKeys[index]] || event?.deadline;
     const overdue = !completed[index] && deadline && deadline < today;
@@ -1456,7 +1456,8 @@ function ReceiptTimeline({ receipt }) {
       : index === 2 && dispatches.length ? dispatches.length + ' REC dispatch(es) · ' + dispatches.reduce((sum,item) => sum + Number(item.forwardedQuantity || 0),0) + ' item(s) allocated'
       : event ? 'Completed ' + new Date(event.completedAt).toLocaleString()
       : deadline ? 'Due ' + deadline : 'Pending';
-    return <div className={'timeline-event stage-' + (index + 1) + (overdue ? ' overdue' : '')} key={label}><span className="timeline-marker">{completed[index] ? '✓' : index + 1}</span><div><b>{label}</b><small>{completed[index] ? statusText : statusText + ' · ' + (overdue ? 'OVERDUE' : deadline === today ? 'DUE TODAY' : 'Pending')}</small></div></div>;
+    const chip = completed[index] ? ['done', 'Completed'] : overdue ? ['overdue', 'Overdue'] : deadline === today ? ['due', 'Due today'] : ['pending', 'Pending'];
+    return <div className={'timeline-event stage-' + (index + 1) + (completed[index] ? ' is-done' : '') + (overdue ? ' overdue' : '')} key={label}><div className="timeline-top"><span className="timeline-marker">{completed[index] ? '✓' : index + 1}</span><em className={'timeline-chip chip-' + chip[0]}>{chip[1]}</em></div><div className="timeline-body"><span className="timeline-step">STAGE {index + 1}</span><b>{label}</b><small>{statusText}</small></div></div>;
   })}
     {(receipt.timeline || []).filter(item => /explained the|explained the REC|explained the regional/i.test(item.event || '')).map((item, index) => <div className="timeline-followup" key={(item.completedAt || '') + '-' + index}><b>{item.event}</b><small>{item.explainedBy || 'Responsible stage holder'} · {item.completedAt ? new Date(item.completedAt).toLocaleString() : ''}</small></div>)}
   </section>;
