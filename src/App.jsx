@@ -1439,12 +1439,15 @@ function ReceiptTimeline({ receipt }) {
     'Hunza_07': 'hunza',
     'Gilgit_08': 'gilgit',
   })[receipt.region] || 'other';
+  const regionParts = String(receipt.region || '').match(/^(.*?)(?:_(\d+))?$/);
+  const regionName = (regionParts?.[1] || 'Region not specified').replace(/_/g, ' ');
+  const regionCode = regionParts?.[2] ? 'REGION ' + regionParts[2] : 'REGIONAL DISPATCH';
   const labels = ['Head Office dispatch to region', 'Region receipt confirmation', 'Region dispatch to multiple RECs', 'REC receipt confirmations'];
   const deadlineKeys = [null, 'regionReceiptDeadline', 'regionDispatchDeadline', 'recReceiptDeadline'];
   const today = localDateString();
   const dispatches = Array.isArray(receipt.recDispatches) ? receipt.recDispatches : [];
   const completed = [true, Number(receipt.stage || 0) >= 2, Number(receipt.stage || 0) >= 3, dispatches.length > 0 ? dispatches.every(item => item.recAcknowledgement || item.status === 'acknowledged') : Number(receipt.stage || 0) >= 4];
-  return <section className="receipt-timeline"><div className={'receipt-timeline-region region-' + regionColor}><span>REGION</span><b>{receipt.region || 'Region not specified'}</b></div><h3>Delivery timeline</h3>{labels.map((label, index) => {
+  return <section className="receipt-timeline"><div className={'receipt-timeline-region region-' + regionColor}><span className="receipt-region-kicker">DELIVERY REGION</span><div className="receipt-region-main"><b>{regionName}</b><small>{regionCode}</small></div></div><h3>Delivery timeline</h3>{labels.map((label, index) => {
     const event = (receipt.timeline || []).find((item) => item.stage === index + 1 && item.kind !== 'reminder');
     const deadline = receipt[deadlineKeys[index]] || event?.deadline;
     const overdue = !completed[index] && deadline && deadline < today;
