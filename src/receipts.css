@@ -107,3 +107,18 @@
 .chip-pending{background:#eceee9;color:#5c655d}
 .chip-due{background:#eceee9;color:#5c655d}
 .receipt-timeline>.timeline-event.timeline-event:not(.is-done)::after{background:#d5dbd3}
+/* ===== Region box: colour per region (border + background) ===== */
+.receipt-timeline>.receipt-timeline-region.receipt-timeline-region{background:linear-gradient(110deg,var(--rc-a),var(--rc-b));border:2px solid var(--rc-line);border-left-width:10px;box-shadow:0 4px 14px var(--rc-shadow)}
+.receipt-timeline>.receipt-timeline-region.receipt-timeline-region .receipt-region-kicker,
+.receipt-timeline>.receipt-timeline-region.receipt-timeline-region .receipt-region-main b,
+.receipt-timeline>.receipt-timeline-region.receipt-timeline-region .receipt-region-main small{color:var(--rc-text)}
+.receipt-timeline>.receipt-timeline-region.receipt-timeline-region .receipt-region-main small{border-color:var(--rc-line);background:rgba(255,255,255,.7)}
+.receipt-timeline-region.region-southern{--rc-a:#ffe6d6;--rc-b:#fff6ef;--rc-line:#e08a5c;--rc-text:#8b3f1e;--rc-shadow:rgba(224,138,92,.22)}
+.receipt-timeline-region.region-central{--rc-a:#dbe9ff;--rc-b:#f1f6ff;--rc-line:#6c9be3;--rc-text:#234f91;--rc-shadow:rgba(108,155,227,.22)}
+.receipt-timeline-region.region-upper-chitral{--rc-a:#ebdcff;--rc-b:#f8f3ff;--rc-line:#a678d6;--rc-text:#61378b;--rc-shadow:rgba(166,120,214,.22)}
+.receipt-timeline-region.region-lower-chitral{--rc-a:#d5f1e8;--rc-b:#f0faf6;--rc-line:#5fb39a;--rc-text:#205e4d;--rc-shadow:rgba(95,179,154,.22)}
+.receipt-timeline-region.region-gupis-yasin{--rc-a:#fff0bd;--rc-b:#fffae6;--rc-line:#d4ae2e;--rc-text:#755b08;--rc-shadow:rgba(212,174,46,.22)}
+.receipt-timeline-region.region-ishkoman-puniyal{--rc-a:#fadbe8;--rc-b:#fff3f8;--rc-line:#d47aa0;--rc-text:#873b5b;--rc-shadow:rgba(212,122,160,.22)}
+.receipt-timeline-region.region-hunza{--rc-a:#dcedd2;--rc-b:#f3f9ee;--rc-line:#7bad63;--rc-text:#3d6630;--rc-shadow:rgba(123,173,99,.22)}
+.receipt-timeline-region.region-gilgit{--rc-a:#d6ecf6;--rc-b:#f1f9fc;--rc-line:#62aac7;--rc-text:#245d76;--rc-shadow:rgba(98,170,199,.22)}
+.receipt-timeline-region.region-other{--rc-a:#e8e8e3;--rc-b:#f7f7f4;--rc-line:#9a9d92;--rc-text:#4e514a;--rc-shadow:rgba(154,157,146,.2)}
