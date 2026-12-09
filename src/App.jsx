@@ -1434,7 +1434,7 @@ function ReceiptTimeline({ receipt }) {
   const today = localDateString();
   const dispatches = Array.isArray(receipt.recDispatches) ? receipt.recDispatches : [];
   const completed = [true, Number(receipt.stage || 0) >= 2, Number(receipt.stage || 0) >= 3, dispatches.length > 0 ? dispatches.every(item => item.recAcknowledgement || item.status === 'acknowledged') : Number(receipt.stage || 0) >= 4];
-  return <section className="receipt-timeline"><h3>Delivery timeline</h3>{labels.map((label, index) => {
+  return <section className="receipt-timeline"><div className="receipt-timeline-region"><span>REGION</span><b>{receipt.region || 'Region not specified'}</b></div><h3>Delivery timeline</h3>{labels.map((label, index) => {
     const event = (receipt.timeline || []).find((item) => item.stage === index + 1 && item.kind !== 'reminder');
     const deadline = receipt[deadlineKeys[index]] || event?.deadline;
     const overdue = !completed[index] && deadline && deadline < today;
