@@ -31,3 +31,14 @@
 @media(max-width:480px){.receipt-discrepancy-actions{align-items:stretch}.receipt-discrepancy-actions>*{flex:1 1 auto}}
 
 .receipt-timeline-region{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:10px 12px;border:1px solid #cbdcc8;border-left:4px solid #47764d;border-radius:8px;background:#edf5eb}.receipt-timeline-region span{font-size:9px;font-weight:800;letter-spacing:1px;color:#527457}.receipt-timeline-region b{font-size:14px;font-weight:800;color:#294d30;text-align:right}
+
+.receipt-timeline-region{border-left-width:5px}
+.receipt-timeline-region.region-southern{background:#fff0e8;border-color:#e9a17d}.receipt-timeline-region.region-southern span,.receipt-timeline-region.region-southern b{color:#8b3f1e}
+.receipt-timeline-region.region-central{background:#eaf2ff;border-color:#83a9e8}.receipt-timeline-region.region-central span,.receipt-timeline-region.region-central b{color:#234f91}
+.receipt-timeline-region.region-upper-chitral{background:#f3eaff;border-color:#b18bdc}.receipt-timeline-region.region-upper-chitral span,.receipt-timeline-region.region-upper-chitral b{color:#61378b}
+.receipt-timeline-region.region-lower-chitral{background:#e6f6f1;border-color:#79bca8}.receipt-timeline-region.region-lower-chitral span,.receipt-timeline-region.region-lower-chitral b{color:#205e4d}
+.receipt-timeline-region.region-gupis-yasin{background:#fff7dc;border-color:#d8b94f}.receipt-timeline-region.region-gupis-yasin span,.receipt-timeline-region.region-gupis-yasin b{color:#755b08}
+.receipt-timeline-region.region-ishkoman-puniyal{background:#fceaf1;border-color:#d88aaa}.receipt-timeline-region.region-ishkoman-puniyal span,.receipt-timeline-region.region-ishkoman-puniyal b{color:#873b5b}
+.receipt-timeline-region.region-hunza{background:#e9f3e5;border-color:#8eb77c}.receipt-timeline-region.region-hunza span,.receipt-timeline-region.region-hunza b{color:#3d6630}
+.receipt-timeline-region.region-gilgit{background:#e8f4fa;border-color:#78b6cf}.receipt-timeline-region.region-gilgit span,.receipt-timeline-region.region-gilgit b{color:#245d76}
+.receipt-timeline-region.region-other{background:#f0f0ec;border-color:#a7aaa0}.receipt-timeline-region.region-other span,.receipt-timeline-region.region-other b{color:#4e514a}
