@@ -29,3 +29,5 @@
 .receipt-resolve-button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 17px;border:1px solid #398369;border-radius:10px;background:#fff;color:#287557;font-weight:700;white-space:nowrap;cursor:pointer}
 .receipt-resolve-button:hover{background:#eaf6ef}
 @media(max-width:480px){.receipt-discrepancy-actions{align-items:stretch}.receipt-discrepancy-actions>*{flex:1 1 auto}}
+
+.receipt-timeline-region{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:10px 12px;border:1px solid #cbdcc8;border-left:4px solid #47764d;border-radius:8px;background:#edf5eb}.receipt-timeline-region span{font-size:9px;font-weight:800;letter-spacing:1px;color:#527457}.receipt-timeline-region b{font-size:14px;font-weight:800;color:#294d30;text-align:right}
