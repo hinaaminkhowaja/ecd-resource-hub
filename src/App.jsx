@@ -808,9 +808,9 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
       {section==='board-class' && <>
         <div className="access-detail-heading"><div><span className="eyebrow">LOCAL BOARD-WISE DATA</span><h2>Quarterly enrolment by class</h2></div><span>{filteredBoards.length.toLocaleString()} matching REC and class records</span></div>
         <div className="classroom-filter-panel access-filters"><div className="classroom-location-selects">
-          <label className="form-field">Region<select multiple size="3" value={region} onChange={(event) => { setRegion(Array.from(event.target.selectedOptions, (option) => option.value)); setLocalBoard([]); setRecName([]); setVisibleLimit(100); }}>{regions.map((value) => <option key={value}>{value}</option>)}</select></label>
-          <label className="form-field">Local Board<select multiple size="3" value={localBoard} onChange={(event) => { setLocalBoard(Array.from(event.target.selectedOptions, (option) => option.value)); setVisibleLimit(100); }}>{boardOptions.map((value) => <option key={value}>{value}</option>)}</select></label>
-          <label className="form-field">Class / group<select multiple size="3" value={classFilter} onChange={(event) => { setClassFilter(Array.from(event.target.selectedOptions, (option) => option.value)); setVisibleLimit(100); }}>{CLASS_GROUPS.map((group) => <option key={group.label}>{group.label}</option>)}</select></label>
+          <MultiCheckFilter label="Region" values={region} options={regions} onChange={(next) => { setRegion(next); setLocalBoard([]); setRecName([]); setVisibleLimit(100); }} />
+          <MultiCheckFilter label="Local Board" values={localBoard} options={boardOptions} onChange={(next) => { setLocalBoard(next); setVisibleLimit(100); }} />
+          <MultiCheckFilter label="Class / group" values={classFilter} options={CLASS_GROUPS.map((group) => group.label)} onChange={(next) => { setClassFilter(next); setVisibleLimit(100); }} />
           <label className="form-field">Search Local Board<input value={query} onChange={(event) => { setQuery(event.target.value); setVisibleLimit(100); }} placeholder="Local board or region" /></label>
         </div></div>
         <LocalBoardWiseView records={filteredBoards} />
