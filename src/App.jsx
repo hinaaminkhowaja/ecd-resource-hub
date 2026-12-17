@@ -681,9 +681,17 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
           const classRows=summaryRows.filter((row)=>row.group===className);
           const regionalDisplayOrder=['Southern_01','Central_02','Upper Chitral_03','Lower Chitral_04','Gupis-Yasin_05','Ishkoman-Puniyal_06','Hunza_07','Gilgit_08'];
           const displayRegions=assignedRegion?[assignedRegion]:(summaryRegion?[summaryRegion]:['All Regions',...regionalDisplayOrder.filter((name)=>regions.includes(name))]);
+          const previousGroupByLabel = {
+            'Ibtida–KG II': { label: 'Nursery–KG II', classes: ['Nursery', 'KG I', 'KG II'] },
+            'Ibtida–KG I': { label: 'Nursery–KG I', classes: ['Nursery', 'KG I'] },
+            'Nursery–KG I': { label: 'Ibtida–Nursery', classes: ['Ibtida', 'Nursery'] },
+          };
+          const previousGroup = previousGroupByLabel[className];
+          const previousRows = previousGroup ? summaryRows.filter((row) => previousGroup.classes.includes(row.group)) : [];
           const getValue=(regionName,field)=>{
-            if(regionName!=='All Regions') return classRows.find((row)=>row.region===regionName)?.[field] ?? null;
-            const values=classRows.map((row)=>row[field]).filter((value)=>value!==null&&value!==undefined&&value!=='');
+            const sourceRows = field === 'enrollment2025' && previousGroup ? previousRows : classRows;
+            const scopedRows = regionName === 'All Regions' ? sourceRows : sourceRows.filter((row)=>row.region===regionName);
+            const values=scopedRows.map((row)=>row[field]).filter((value)=>value!==null&&value!==undefined&&value!=='');
             return values.length?values.reduce((total,value)=>total+Number(value),0):null;
           };
           // 2025–26 targets supplied in the confirmed column order:
@@ -735,7 +743,7 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
           ];
           return <section className="access-class-overview" key={className}>
             <div className="access-class-overview-heading"><h3>{className}</h3><span>{group.classes.length===1?(className==='Ibtida'?'Class enrolment and target':className==='Nursery'?'Previous-class comparison: Ibtida':className==='KG I'?'Previous-class comparison: Nursery':'Previous-class comparison: KG I'):'Combined class group'}</span></div>
-            <EnrolmentVisual className={className} previousClass={({'Nursery':'Ibtida','KG I':'Nursery','KG II':'KG I'})[className]||null} regionNames={displayRegions} getValue={getValue} getTarget={getTarget} />
+            <EnrolmentVisual className={className} previousClass={previousGroup?.label || ({'Nursery':'Ibtida','KG I':'Nursery','KG II':'KG I'})[className]||null} regionNames={displayRegions} getValue={getValue} getTarget={getTarget} />
             <details className="ev-drill"><summary>Full indicator table</summary>
             <div className="access-table-wrap"><table className="data-table access-class-matrix">
               <thead><tr><th>Indicator</th>{displayRegions.map((regionName)=><th key={regionName}>{regionName==='All Regions'?'Total':({'Southern_01':'1|SO','Central_02':'2|CE','Upper Chitral_03':'3|UC','Lower Chitral_04':'4|LC','Gupis-Yasin_05':'5|GY','Ishkoman-Puniyal_06':'6|IP','Hunza_07':'7|HZ','Gilgit_08':'8|GL'}[regionName]||regionName)}</th>)}</tr></thead>
