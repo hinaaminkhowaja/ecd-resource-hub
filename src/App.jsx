@@ -694,10 +694,11 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
             return values.length?values.reduce((total,value)=>total+Number(value),0):null;
           };
           const getValue=(regionName,field)=>sumRowsField(field === 'enrollment2025' && previousGroup ? previousRows : classRows,regionName,field);
-          // Previous-class gap compares the FULL current group (including Ibtida
-          // where it belongs) against the mapped previous-class group's 2025 baseline.
-          // Keep the baseline lookup separate from the current-quarter value.
-          const getGapValue=(regionName,field)=>sumRowsField(classRows,regionName,field);
+          // For previous-class gap calculations, exclude Ibtida from the
+          // current combined-group enrolment; keep Ibtida in the displayed totals.
+          // Compare the remaining current classes with the mapped previous-class 2025 baseline.
+          const gapCurrentRows = classRows.filter((row)=>row.group!=='Ibtida');
+          const getGapValue=(regionName,field)=>sumRowsField(previousGroup?gapCurrentRows:classRows,regionName,field);
           // 2025–26 targets supplied in the confirmed column order:
           // Total, Southern, Central, Upper Chitral, Lower Chitral,
           // Gupis-Yasin, Ishkoman-Puniyal, Hunza, Gilgit.
