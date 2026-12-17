@@ -18,13 +18,13 @@ function Spark({ values, bad }) {
   return <svg viewBox="0 0 86 30" width="86" height="30" role="img" aria-label="Achievement trend Q1 to Q4"><polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /><circle cx={last[0]} cy={last[1]} r="3" fill={color} /></svg>;
 }
 
-export default function EnrolmentVisual({ regionNames, getValue, getTarget, className, previousClass }) {
+export default function EnrolmentVisual({ regionNames, getValue, getPreviousValue, getTarget, className, previousClass }) {
   const [compare, setCompare] = useState(0);
   const rows = regionNames.filter((n) => n !== 'All Regions').map((name) => {
     const target = getTarget(name);
     const q = QS.map((f) => getValue(name, f));
     const ach = q.map((v) => (v !== null && target > 0 ? (v / target) * 100 : null));
-    const base = previousClass ? getValue(name, 'enrollment2025') : null;
+    const base = previousClass ? getPreviousValue(name, 'enrollment2025') : null;
     const pGap = q[3] !== null && base !== null && base !== undefined ? q[3] - base : null;
     return { name, label: SHORT[name] || name, target, q, ach, base, pGap, pPct: pGap !== null && base > 0 ? (pGap / base) * 100 : null };
   });
@@ -32,7 +32,7 @@ export default function EnrolmentVisual({ regionNames, getValue, getTarget, clas
     const scopedRegion = regionNames.length === 1 && regionNames[0] !== 'All Regions' ? regionNames[0] : 'All Regions';
     const target = getTarget(scopedRegion);
     const q = QS.map((f) => getValue(scopedRegion, f));
-    const base = previousClass ? getValue(scopedRegion, 'enrollment2025') : null;
+    const base = previousClass ? getPreviousValue(scopedRegion, 'enrollment2025') : null;
     const pGap = q[3] !== null && base !== null && base !== undefined ? q[3] - base : null;
     return { target, q, base, pGap, pPct: pGap !== null && base > 0 ? (pGap / base) * 100 : null, ach: q.map((v) => (v !== null && target > 0 ? (v / target) * 100 : null)), gap: q[3] !== null && target !== null ? q[3] - target : null };
   })();
