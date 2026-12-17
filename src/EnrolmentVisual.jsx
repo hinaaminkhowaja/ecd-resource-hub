@@ -30,11 +30,18 @@ export default function EnrolmentVisual({ regionNames, getValue, getPreviousValu
     return { name, label: SHORT[name] || name, target, q, ach, base, comparisonQ4, pGap, pPct: pGap !== null && base > 0 ? (pGap / base) * 100 : null };
   });
   const total = (() => {
-    const scopedRegion = regionNames.length === 1 && regionNames[0] !== 'All Regions' ? regionNames[0] : 'All Regions';
-    const target = getTarget(scopedRegion);
-    const q = QS.map((f) => getValue(scopedRegion, f));
-    const base = previousClass ? getPreviousValue(scopedRegion, 'enrollment2025') : null;
-    const comparisonQ4 = previousClass ? getComparisonValue(scopedRegion, 'q4') : q[3];
+    // Keep the KPI scorecards on exactly the same region scope as the regional
+    // charts. A multi-region selection must aggregate only those visible regions,
+    // rather than silently reverting to the All Regions total.
+    const scopedRegions = regionNames.includes('All Regions') ? ['All Regions'] : regionNames;
+    const sumForScope = (getter, field) => {
+      const values = scopedRegions.map((name) => getter(name, field)).filter((value) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)));
+      return values.length ? values.reduce((sum, value) => sum + Number(value), 0) : null;
+    };
+    const target = regionNames.includes('All Regions') ? getTarget('All Regions') : sumForScope((name) => getTarget(name));
+    const q = QS.map((field) => regionNames.includes('All Regions') ? getValue('All Regions', field) : sumForScope(getValue, field));
+    const base = previousClass ? (regionNames.includes('All Regions') ? getPreviousValue('All Regions', 'enrollment2025') : sumForScope(getPreviousValue, 'enrollment2025')) : null;
+    const comparisonQ4 = previousClass ? (regionNames.includes('All Regions') ? getComparisonValue('All Regions', 'q4') : sumForScope(getComparisonValue, 'q4')) : q[3];
     const pGap = comparisonQ4 !== null && base !== null && base !== undefined ? comparisonQ4 - base : null;
     return { target, q, base, comparisonQ4, pGap, pPct: pGap !== null && base > 0 ? (pGap / base) * 100 : null, ach: q.map((v) => (v !== null && target > 0 ? (v / target) * 100 : null)), gap: q[3] !== null && target !== null ? q[3] - target : null };
   })();
