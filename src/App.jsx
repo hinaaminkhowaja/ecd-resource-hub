@@ -693,12 +693,16 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
             const values=scopedRows.map((row)=>row[field]).filter((value)=>value!==null&&value!==undefined&&value!=='');
             return values.length?values.reduce((total,value)=>total+Number(value),0):null;
           };
-          const getValue=(regionName,field)=>sumRowsField(field === 'enrollment2025' && previousGroup ? previousRows : classRows,regionName,field);
-          // For previous-class gap calculations, exclude Ibtida from the
-          // current combined-group enrolment; keep Ibtida in the displayed totals.
-          // Compare the remaining current classes with the mapped previous-class 2025 baseline.
-          const gapCurrentRows = classRows.filter((row)=>row.group!=='Ibtida');
-          const getGapValue=(regionName,field)=>sumRowsField(previousGroup?gapCurrentRows:classRows,regionName,field);
+          // Current-year quarter totals always use the full selected group,
+          // including Ibtida. The previous-class baseline uses only the mapped
+          // previous group (for Ibtida–KG II, that is Nursery–KG II).
+          const getValue=(regionName,field)=>sumRowsField(classRows,regionName,field);
+          const getPreviousValue=(regionName,field)=>sumRowsField(previousGroup?previousRows:classRows,regionName,field);
+          const getGapValue=(regionName,field)=>{
+            const current=getValue(regionName,'q4');
+            const baseline=getPreviousValue(regionName,'enrollment2025');
+            return current!==null&&baseline!==null?current-baseline:null;
+          };
           // 2025–26 targets supplied in the confirmed column order:
           // Total, Southern, Central, Upper Chitral, Lower Chitral,
           // Gupis-Yasin, Ishkoman-Puniyal, Hunza, Gilgit.
@@ -748,15 +752,15 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
           ];
           return <section className="access-class-overview" key={className}>
             <div className="access-class-overview-heading"><h3>{className}</h3><span>{group.classes.length===1?(className==='Ibtida'?'Class enrolment and target':className==='Nursery'?'Previous-class comparison: Ibtida':className==='KG I'?'Previous-class comparison: Nursery':'Previous-class comparison: KG I'):'Combined class group'}</span></div>
-            <EnrolmentVisual className={className} previousClass={previousGroup?.label || ({'Nursery':'Ibtida','KG I':'Nursery','KG II':'KG I'})[className]||null} regionNames={displayRegions} getValue={getValue} getTarget={getTarget} />
+            <EnrolmentVisual className={className} previousClass={previousGroup?.label || ({'Nursery':'Ibtida','KG I':'Nursery','KG II':'KG I'})[className]||null} regionNames={displayRegions} getValue={getValue} getPreviousValue={getPreviousValue} getTarget={getTarget} />
             <details className="ev-drill"><summary>Full indicator table</summary>
             <div className="access-table-wrap"><table className="data-table access-class-matrix">
               <thead><tr><th>Indicator</th>{displayRegions.map((regionName)=><th key={regionName}>{regionName==='All Regions'?'Total':({'Southern_01':'1|SO','Central_02':'2|CE','Upper Chitral_03':'3|UC','Lower Chitral_04':'4|LC','Gupis-Yasin_05':'5|GY','Ishkoman-Puniyal_06':'6|IP','Hunza_07':'7|HZ','Gilgit_08':'8|GL'}[regionName]||regionName)}</th>)}</tr></thead>
               <tbody>{metrics.map(([label,field,kind,baselineField])=><tr key={label} className={kind==='achievement'?'access-achievement-row':['q1','q2','q3','q4'].includes(field)?`access-quarter-row access-quarter-${field}`:''}><th scope="row">{label}</th>{displayRegions.map((regionName)=>{
                 const target=getTarget(regionName);
                 const quarterValue=baselineField&&['q1','q2','q3','q4'].includes(baselineField)?getValue(regionName,baselineField):null;
-                const value=kind==='target'?target:kind==='targetVariance'?(quarterValue!==null&&target!==null?quarterValue-target:null):kind==='achievement'?(quarterValue!==null&&target>0?quarterValue/target*100:null):kind==='quarterVariance'?(getValue(regionName,'q4')!==null&&quarterValue!==null?getValue(regionName,'q4')-quarterValue:null):kind==='diff'?getGapValue(regionName,field):getValue(regionName,field);
-                const baseline=baselineField&&kind==='diff'?getValue(regionName,baselineField):null;
+                const value=kind==='target'?target:kind==='targetVariance'?(quarterValue!==null&&target!==null?quarterValue-target:null):kind==='achievement'?(quarterValue!==null&&target>0?quarterValue/target*100:null):kind==='quarterVariance'?(getValue(regionName,'q4')!==null&&quarterValue!==null?getValue(regionName,'q4')-quarterValue:null):kind==='diff'?getGapValue(regionName,field):field==='enrollment2025'&&previousGroup?getPreviousValue(regionName,field):getValue(regionName,field);
+                const baseline=baselineField&&kind==='diff'?getPreviousValue(regionName,baselineField):null;
                 const display=kind==='diff'?fmtVariancePct(value,baseline):kind==='targetVariance'||kind==='quarterVariance'?fmtDiff(value):kind==='achievement'?(value===null?'—':value.toFixed(1)+'%'):displayCount(value);
                 return <td key={regionName} className={(kind==='diff'||kind==='targetVariance'||kind==='quarterVariance')?diffClass(value):''}>{display}</td>;
               })}</tr>)}</tbody>
