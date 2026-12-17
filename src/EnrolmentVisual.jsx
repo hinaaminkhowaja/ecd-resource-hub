@@ -53,7 +53,13 @@ export default function EnrolmentVisual({ regionNames, getValue, getPreviousValu
   const changeOf = (r) => (r.q[3] !== null && r.q[compare] !== null ? r.q[3] - r.q[compare] : null);
   const changePct = (r) => (changeOf(r) !== null && r.q[compare] > 0 ? (changeOf(r) / r.q[compare]) * 100 : null);
 
-  const prevRows = rows.filter((r) => r.pGap !== null).sort((a, b) => a.pPct - b.pPct);
+  // Only regions with a valid previous-class comparison appear in the gap chart.
+  // The previous-class scorecard must aggregate this exact same set of regions.
+  const prevRows = rows.filter((r) => r.pGap !== null && r.base !== null && r.base !== undefined && r.comparisonQ4 !== null && r.comparisonQ4 !== undefined).sort((a, b) => a.pPct - b.pPct);
+  const previousScopeBase = prevRows.length ? prevRows.reduce((sum, r) => sum + Number(r.base), 0) : null;
+  const previousScopeCurrent = prevRows.length ? prevRows.reduce((sum, r) => sum + Number(r.comparisonQ4), 0) : null;
+  const previousScopeGap = previousScopeBase !== null && previousScopeCurrent !== null ? previousScopeCurrent - previousScopeBase : null;
+  const previousScopePct = previousScopeGap !== null && previousScopeBase > 0 ? (previousScopeGap / previousScopeBase) * 100 : null;
   const maxPct = Math.max(...prevRows.map((r) => Math.abs(r.pPct || 0)), 1);
   const belowPrev = prevRows.filter((r) => r.pGap < 0).length;
 
@@ -101,9 +107,9 @@ export default function EnrolmentVisual({ regionNames, getValue, getPreviousValu
     {previousClass && total.base !== null && total.base !== undefined && <section className="ev-prev">
       <h4>Previous class scorecard: {className} vs {previousClass}</h4>
       <div className="ev-kpis">
-        <div><small>{previousClass} 2025 enrolment</small><b>{fmt(total.base)}</b><span>previous class baseline</span></div>
-        <div><small>{className} Q4 enrolment (excluding Ibtida)</small><b>{fmt(total.comparisonQ4)}</b><span>current year comparison group</span></div>
-        <div><small>Gap vs previous class</small><b className={total.pGap < 0 ? 'ev-neg' : ''}>{signed(total.pGap)}</b><span>{spct(total.pPct)} of {previousClass}</span></div>
+        <div><small>{previousClass} 2025 enrolment</small><b>{fmt(previousScopeBase)}</b><span>previous class baseline</span></div>
+        <div><small>{className} Q4 enrolment (excluding Ibtida)</small><b>{fmt(previousScopeCurrent)}</b><span>current year comparison group</span></div>
+        <div><small>Gap vs previous class</small><b className={total.pGap < 0 ? 'ev-neg' : ''}>{signed(previousScopeGap)}</b><span>{spct(previousScopePct)} of {previousClass}</span></div>
         <div><small>Regions below {previousClass}</small><b className={belowPrev ? 'ev-neg' : ''}>{belowPrev} of {prevRows.length}</b><span>Q4 under the baseline</span></div>
       </div>
       {prevRows.length > 0 && <>
