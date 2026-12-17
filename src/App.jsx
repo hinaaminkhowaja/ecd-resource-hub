@@ -688,12 +688,16 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
           };
           const previousGroup = previousGroupByLabel[className];
           const previousRows = previousGroup ? summaryRows.filter((row) => previousGroup.classes.includes(row.group)) : [];
-          const getValue=(regionName,field)=>{
-            const sourceRows = field === 'enrollment2025' && previousGroup ? previousRows : classRows;
+          const sumRowsField=(sourceRows,regionName,field)=>{
             const scopedRows = regionName === 'All Regions' ? sourceRows : sourceRows.filter((row)=>row.region===regionName);
             const values=scopedRows.map((row)=>row[field]).filter((value)=>value!==null&&value!==undefined&&value!=='');
             return values.length?values.reduce((total,value)=>total+Number(value),0):null;
           };
+          const getValue=(regionName,field)=>sumRowsField(field === 'enrollment2025' && previousGroup ? previousRows : classRows,regionName,field);
+          // For combined-group previous-class gaps, compare only the overlapping
+          // classes in the current group (excluding Ibtida) against that same
+          // previous-group baseline. The full current group remains in enrolment totals.
+          const getGapValue=(regionName,field)=>sumRowsField(previousGroup?previousRows:classRows,regionName,field);
           // 2025–26 targets supplied in the confirmed column order:
           // Total, Southern, Central, Upper Chitral, Lower Chitral,
           // Gupis-Yasin, Ishkoman-Puniyal, Hunza, Gilgit.
@@ -750,7 +754,7 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
               <tbody>{metrics.map(([label,field,kind,baselineField])=><tr key={label} className={kind==='achievement'?'access-achievement-row':['q1','q2','q3','q4'].includes(field)?`access-quarter-row access-quarter-${field}`:''}><th scope="row">{label}</th>{displayRegions.map((regionName)=>{
                 const target=getTarget(regionName);
                 const quarterValue=baselineField&&['q1','q2','q3','q4'].includes(baselineField)?getValue(regionName,baselineField):null;
-                const value=kind==='target'?target:kind==='targetVariance'?(quarterValue!==null&&target!==null?quarterValue-target:null):kind==='achievement'?(quarterValue!==null&&target>0?quarterValue/target*100:null):kind==='quarterVariance'?(getValue(regionName,'q4')!==null&&quarterValue!==null?getValue(regionName,'q4')-quarterValue:null):getValue(regionName,field);
+                const value=kind==='target'?target:kind==='targetVariance'?(quarterValue!==null&&target!==null?quarterValue-target:null):kind==='achievement'?(quarterValue!==null&&target>0?quarterValue/target*100:null):kind==='quarterVariance'?(getValue(regionName,'q4')!==null&&quarterValue!==null?getValue(regionName,'q4')-quarterValue:null):kind==='diff'?getGapValue(regionName,field):getValue(regionName,field);
                 const baseline=baselineField&&kind==='diff'?getValue(regionName,baselineField):null;
                 const display=kind==='diff'?fmtVariancePct(value,baseline):kind==='targetVariance'||kind==='quarterVariance'?fmtDiff(value):kind==='achievement'?(value===null?'—':value.toFixed(1)+'%'):displayCount(value);
                 return <td key={regionName} className={(kind==='diff'||kind==='targetVariance'||kind==='quarterVariance')?diffClass(value):''}>{display}</td>;
