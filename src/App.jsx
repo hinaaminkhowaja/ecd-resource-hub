@@ -693,14 +693,14 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
             const values=scopedRows.map((row)=>row[field]).filter((value)=>value!==null&&value!==undefined&&value!=='');
             return values.length?values.reduce((total,value)=>total+Number(value),0):null;
           };
-          // Current-year quarter totals always use the full selected group,
-          // including Ibtida. The previous-class baseline uses only the mapped
-          // previous group (for Ibtida–KG II, that is Nursery–KG II).
+          // classRows contains one already-aggregated row for the selected
+          // combined group. To exclude Ibtida, rebuild the comparison directly
+          // from the individual class summary rows (not by filtering classRows).
           const getValue=(regionName,field)=>sumRowsField(classRows,regionName,field);
           const getPreviousValue=(regionName,field)=>sumRowsField(previousGroup?previousRows:classRows,regionName,field);
-          // For the previous-class comparison only, exclude Ibtida from the
-          // current combined-group Q4 figure. Keep full-group enrolment elsewhere.
-          const comparisonCurrentRows=previousGroup?classRows.filter((row)=>row.group!=='Ibtida'):classRows;
+          const comparisonCurrentRows=previousGroup
+            ? summaryRows.filter((row)=>previousGroup.classes.includes(row.group))
+            : classRows;
           const getComparisonValue=(regionName,field)=>sumRowsField(comparisonCurrentRows,regionName,field);
           const getGapValue=(regionName,field)=>{
             if(field!=='q4Vs2025') return getValue(regionName,field);
