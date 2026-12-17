@@ -470,6 +470,25 @@ function buildEnrollmentVarianceFlags(records, threshold = 20) {
   return flags;
 }
 
+function MultiCheckFilter({ label, values, options, onChange }) {
+  const selected = values || [];
+  const [open, setOpen] = useState(false);
+  const toggle = (value) => onChange(selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value]);
+  return <div className="form-field multi-check-filter">
+    <span>{label}</span>
+    <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="multi-check-details">
+      <summary>{selected.length ? selected.length + ' selected' : 'All ' + label.toLowerCase()}</summary>
+      <div className="multi-check-options">
+        <button type="button" className="multi-check-clear" onClick={() => onChange([])}>Clear selection</button>
+        {options.map((option) => <label key={option} className="multi-check-option">
+          <input type="checkbox" checked={selected.includes(option)} onChange={() => toggle(option)} />
+          <span>{option}</span>
+        </label>)}
+      </div>
+    </details>
+  </div>;
+}
+
 function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
   const records = data?.records || [];
   const [section, setSection] = useState('overview');
@@ -783,7 +802,7 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
       {section==='red-flags' && <RedFlagsView records={records} />}
        {section==='rec-class' && <>
       <div className="access-detail-heading"><div><span className="eyebrow">REC-WISE DATA</span><h2>Quarterly enrolment by class</h2></div><span>{filtered.length.toLocaleString()} matching records</span></div>
-      <div className="classroom-filter-panel access-filters"><div className="classroom-location-selects"><label className="form-field">Region<select multiple size="3" value={region} onChange={(event) => { setRegion(Array.from(event.target.selectedOptions, (option) => option.value)); setLocalBoard([]); setRecName([]); setVisibleLimit(100); }}>{regions.map((value) => <option key={value}>{value}</option>)}</select></label><label className="form-field">Local Board<select multiple size="3" value={localBoard} onChange={(event) => { setLocalBoard(Array.from(event.target.selectedOptions, (option) => option.value)); setRecName([]); setVisibleLimit(100); }}>{boardOptions.map((value) => <option key={value}>{value}</option>)}</select></label><label className="form-field">REC<select multiple size="3" value={recName} onChange={(event) => { setRecName(Array.from(event.target.selectedOptions, (option) => option.value)); setVisibleLimit(100); }}>{recOptions.map((value) => <option key={value.recName}>{value.recName}</option>)}</select></label><label className="form-field">Class / group<select multiple size="3" value={classFilter} onChange={(event) => { setClassFilter(Array.from(event.target.selectedOptions, (option) => option.value)); setVisibleLimit(100); }}>{CLASS_GROUPS.map((g) => <option key={g.label}>{g.label}</option>)}</select></label><label className="form-field">Search REC<input value={query} onChange={(event) => { setQuery(event.target.value); setVisibleLimit(100); }} placeholder="REC or board name" /></label></div></div>
+      <div className="classroom-filter-panel access-filters"><div className="classroom-location-selects"><MultiCheckFilter label="Region" values={region} options={regions} onChange={(next) => { setRegion(next); setLocalBoard([]); setRecName([]); setVisibleLimit(100); }} /><MultiCheckFilter label="Local Board" values={localBoard} options={boardOptions} onChange={(next) => { setLocalBoard(next); setRecName([]); setVisibleLimit(100); }} /><MultiCheckFilter label="REC" values={recName} options={recOptions.map((value) => value.recName)} onChange={(next) => { setRecName(next);  setVisibleLimit(100); }} /><MultiCheckFilter label="Class / group" values={classFilter} options={CLASS_GROUPS.map((group) => group.label)} onChange={(next) => { setClassFilter(next);  setVisibleLimit(100); }} /><label className="form-field">Search REC<input value={query} onChange={(event) => { setQuery(event.target.value); setVisibleLimit(100); }} placeholder="REC or board name" /></label></div></div>
       <RecWiseView records={filtered} />
       </>}
       {section==='board-class' && <>
