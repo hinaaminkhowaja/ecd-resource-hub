@@ -504,8 +504,8 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
   const [localBoard, setLocalBoard] = useState([]);
   const [recName, setRecName] = useState([]);
   const [classFilter, setClassFilter] = useState([]);
-  const [summaryRegion, setSummaryRegion] = useState(assignedRegion);
-  const [overviewGroup, setOverviewGroup] = useState('');
+  const [summaryRegion, setSummaryRegion] = useState(assignedRegion ? [assignedRegion] : []);
+  const [overviewGroups, setOverviewGroups] = useState([]);
   const [summaryClasses, setSummaryClasses] = useState(['Ibtida', 'Nursery', 'KG I', 'KG II']);
   const [query, setQuery] = useState('');
   const [visibleLimit, setVisibleLimit] = useState(100);
@@ -668,7 +668,7 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
     const target = targetField && targetRow ? targetRow[targetField] : null;
     return { ...row, target, targetDifference: target !== null && row.q4 !== null ? row.q4 - target : null };
   });
-  const separateSummaryRows = summaryRows.filter((row) => classNames.includes(row.group) && (!summaryRegion || row.region === summaryRegion) && summaryClasses.includes(row.group));
+  const separateSummaryRows = summaryRows.filter((row) => classNames.includes(row.group) && (!summaryRegion.length || summaryRegion.includes(row.region)) && summaryClasses.includes(row.group));
   const differenceFields = [
     ['q1Vs2025', 'Q1 vs 2025'], ['q2VsQ1', 'Q2 vs Q1'], ['q3VsQ2', 'Q3 vs Q2'],
     ['q4VsQ3', 'Q4 vs Q3'], ['q4Vs2025', 'Q4 vs 2025'],
@@ -691,15 +691,17 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
         <div className="access-detail-heading"><div><span className="eyebrow">2025–26 ENROLMENT OVERVIEW</span><h2>Class-wise regional comparison</h2><p>Each class is shown separately. Select a region to focus the comparison, or keep All Regions to see the consolidated picture alongside every region.</p></div><span>8 regions · 4 classes · 3 combined groups</span></div>
         <div className="classroom-filter-panel access-filters">
           <div className="classroom-location-selects">
-            <label className="form-field">Region view<select value={summaryRegion} onChange={(event)=>setSummaryRegion(event.target.value)}><option value="">All regions</option>{regions.map((value)=><option key={value}>{value}</option>)}</select></label>
+            {assignedRegion ? <label className="form-field">Region view<input value={assignedRegion} readOnly /></label> : <MultiCheckFilter label="Region view" values={summaryRegion} options={regions} onChange={setSummaryRegion} />}
           </div>
         </div>
-        <div className="ev-filter-row"><small>Class or group</small><div className="ev-chips" role="group" aria-label="Class or group">{[['', 'All classes and groups'], ...classGroups.map((g)=>[g.label, g.label])].map(([value,label])=><button key={label} type="button" className={overviewGroup===value?'active':''} onClick={()=>setOverviewGroup(value)}>{label}</button>)}</div></div>
-        {classGroups.filter((group)=>!overviewGroup||group.label===overviewGroup).map((group)=>{
+        <div className="classroom-filter-panel access-filters"><div className="classroom-location-selects">
+          <MultiCheckFilter label="Class or group" values={overviewGroups} options={classGroups.map((group)=>group.label)} onChange={setOverviewGroups} />
+        </div></div>
+        {classGroups.filter((group)=>!overviewGroups.length||overviewGroups.includes(group.label)).map((group)=>{
           const className=group.label;
           const classRows=summaryRows.filter((row)=>row.group===className);
           const regionalDisplayOrder=['Southern_01','Central_02','Upper Chitral_03','Lower Chitral_04','Gupis-Yasin_05','Ishkoman-Puniyal_06','Hunza_07','Gilgit_08'];
-          const displayRegions=assignedRegion?[assignedRegion]:(summaryRegion?[summaryRegion]:['All Regions',...regionalDisplayOrder.filter((name)=>regions.includes(name))]);
+          const displayRegions=assignedRegion?[assignedRegion]:(summaryRegion.length?regionalDisplayOrder.filter((name)=>summaryRegion.includes(name)):['All Regions',...regionalDisplayOrder.filter((name)=>regions.includes(name))]);
           const previousGroupByLabel = {
             'Ibtida–KG II': { label: 'Nursery–KG II', classes: ['Nursery', 'KG I', 'KG II'] },
             'Ibtida–KG I': { label: 'Nursery–KG I', classes: ['Nursery', 'KG I'] },
@@ -795,7 +797,7 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
       </section>
       {historicalAnalysis.recRows.length>0&&<section className="access-history-overview">
         <div className="access-detail-heading"><div><span className="eyebrow">HISTORICAL TRENDS</span><h2>Quarterly enrolment and previous-class comparison</h2><p>Historical academic years are available in REC & Class Analysis. These totals are aggregated from REC-level records.</p></div><span>{historicalAnalysis.years.length} academic years</span></div>
-        <div className="access-table-wrap"><table className="data-table access-summary-table"><thead><tr><th>Class</th><th>Academic year</th><th>RECs</th><th>Q1</th><th>Q2</th><th>Q2 vs Q1</th><th>Q3</th><th>Q3 vs Q2</th><th>Q4</th><th>Q4 vs Q3</th><th>Q1 vs previous class</th><th>Q2 vs previous class</th><th>Q3 vs previous class</th><th>Q4 vs previous class</th></tr></thead><tbody>{historicalAnalysis.classSummaries.filter((row)=>row.region===(summaryRegion||'All Regions')).sort((a,b)=>classNames.indexOf(a.className)-classNames.indexOf(b.className)||a.year.localeCompare(b.year)).map((row)=><tr key={row.key}><td>{row.className}</td><td>{row.year}</td><td>{row.recs.toLocaleString()}</td><td>{displayCount(row.q1)}</td><td>{displayCount(row.q2)}</td><td className={diffClass(row.q2!=null&&row.q1!=null?row.q2-row.q1:null)}>{fmtVariancePct(row.q2!=null&&row.q1!=null?row.q2-row.q1:null,row.q1)}</td><td>{displayCount(row.q3)}</td><td className={diffClass(row.q3!=null&&row.q2!=null?row.q3-row.q2:null)}>{fmtVariancePct(row.q3!=null&&row.q2!=null?row.q3-row.q2:null,row.q2)}</td><td>{displayCount(row.q4)}</td><td className={diffClass(row.q4!=null&&row.q3!=null?row.q4-row.q3:null)}>{fmtVariancePct(row.q4!=null&&row.q3!=null?row.q4-row.q3:null,row.q3)}</td>{['q1','q2','q3','q4'].map((q)=><td key={q} className={diffClass(row[q+'PreviousClass'])}>{fmtVariancePct(row[q+'PreviousClass'],row[q+'PreviousClassBase'])}</td>)}</tr>)}</tbody></table></div>
+        <div className="access-table-wrap"><table className="data-table access-summary-table"><thead><tr><th>Class</th><th>Academic year</th><th>RECs</th><th>Q1</th><th>Q2</th><th>Q2 vs Q1</th><th>Q3</th><th>Q3 vs Q2</th><th>Q4</th><th>Q4 vs Q3</th><th>Q1 vs previous class</th><th>Q2 vs previous class</th><th>Q3 vs previous class</th><th>Q4 vs previous class</th></tr></thead><tbody>{historicalAnalysis.classSummaries.filter((row)=>summaryRegion.length?summaryRegion.includes(row.region):row.region==='All Regions').sort((a,b)=>classNames.indexOf(a.className)-classNames.indexOf(b.className)||a.year.localeCompare(b.year)).map((row)=><tr key={row.key}><td>{row.className}</td><td>{row.year}</td><td>{row.recs.toLocaleString()}</td><td>{displayCount(row.q1)}</td><td>{displayCount(row.q2)}</td><td className={diffClass(row.q2!=null&&row.q1!=null?row.q2-row.q1:null)}>{fmtVariancePct(row.q2!=null&&row.q1!=null?row.q2-row.q1:null,row.q1)}</td><td>{displayCount(row.q3)}</td><td className={diffClass(row.q3!=null&&row.q2!=null?row.q3-row.q2:null)}>{fmtVariancePct(row.q3!=null&&row.q2!=null?row.q3-row.q2:null,row.q2)}</td><td>{displayCount(row.q4)}</td><td className={diffClass(row.q4!=null&&row.q3!=null?row.q4-row.q3:null)}>{fmtVariancePct(row.q4!=null&&row.q3!=null?row.q4-row.q3:null,row.q3)}</td>{['q1','q2','q3','q4'].map((q)=><td key={q} className={diffClass(row[q+'PreviousClass'])}>{fmtVariancePct(row[q+'PreviousClass'],row[q+'PreviousClassBase'])}</td>)}</tr>)}</tbody></table></div>
         <p className="access-variance-note">Previous-class comparison: Nursery vs Ibtida, KG I vs Nursery, and KG II vs KG I. 2022–23 has no preceding-year baseline in the available historical data; Ibtida has no preceding ECED class.</p>
       </section>}
       </>}
