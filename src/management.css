@@ -288,3 +288,17 @@
   .access-class-overview .access-class-matrix tbody td{padding:4px 2px!important;font-size:9px!important}
   .access-class-overview .access-class-matrix tbody th{font-size:9px!important}
 }
+
+
+/* Enrolment multi-select checkbox dropdown filters */
+.access-enrollment-panel .multi-check-filter{position:relative;display:grid;align-content:start;gap:6px;min-width:0;color:#4b5850;font-size:12px;font-weight:700}
+.access-enrollment-panel .multi-check-details{position:relative;min-width:0;font-weight:400;z-index:5}
+.access-enrollment-panel .multi-check-details>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px;box-sizing:border-box;padding:10px 12px;border:1px solid #d8dfda;border-radius:8px;background:#fff;color:#34483a;font:500 12px 'DM Sans',sans-serif;cursor:pointer;list-style:none}
+.access-enrollment-panel .multi-check-details>summary::-webkit-details-marker{display:none}
+.access-enrollment-panel .multi-check-details>summary:after{content:'▾';color:#617468}
+.access-enrollment-panel .multi-check-details[open]>summary{border-color:#8aa998;border-radius:8px 8px 0 0}
+.access-enrollment-panel .multi-check-options{position:absolute;top:100%;left:0;right:0;max-height:260px;overflow-y:auto;padding:8px;border:1px solid #cbd9ce;border-top:0;border-radius:0 0 8px 8px;background:#fff;box-shadow:0 8px 20px rgba(31,55,40,.14)}
+.access-enrollment-panel .multi-check-clear{width:100%;margin:0 0 6px;padding:7px 8px;border:0;border-radius:5px;background:#f0f5f0;color:#3d6848;text-align:left;font:700 11px 'DM Sans',sans-serif;cursor:pointer}
+.access-enrollment-panel .multi-check-option{display:flex;align-items:center;gap:8px;padding:7px 5px;border-radius:5px;color:#405347;font:500 11px/1.35 'DM Sans',sans-serif;cursor:pointer}
+.access-enrollment-panel .multi-check-option:hover{background:#f2f7f2}
+.access-enrollment-panel .multi-check-option input{width:15px;height:15px;margin:0;accent-color:#39764b;flex:none}
