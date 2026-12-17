@@ -481,10 +481,10 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
   const [historyLimit, setHistoryLimit] = useState(100);
   const [historySearch, setHistorySearch] = useState('');
   const regions = useMemo(() => [...new Set(records.map((record) => record.region))].sort(), [records]);
-  const [region, setRegion] = useState('');
-  const [localBoard, setLocalBoard] = useState('');
-  const [recName, setRecName] = useState('');
-  const [classFilter, setClassFilter] = useState('');
+  const [region, setRegion] = useState([]);
+  const [localBoard, setLocalBoard] = useState([]);
+  const [recName, setRecName] = useState([]);
+  const [classFilter, setClassFilter] = useState([]);
   const [summaryRegion, setSummaryRegion] = useState(assignedRegion);
   const [overviewGroup, setOverviewGroup] = useState('');
   const [summaryClasses, setSummaryClasses] = useState(['Ibtida', 'Nursery', 'KG I', 'KG II']);
@@ -578,16 +578,16 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
       setHistoryLimit(100);
     } catch(error) { setHistoryStatus(error.message||'Could not read this workbook. Please check its format.'); }
   }
-  const boardOptions = useMemo(() => [...new Set(records.filter((record) => !region || record.region === region).map((record) => record.localBoard))].sort(), [records, region]);
-  const recOptions = useMemo(() => records.filter((record) => (!region || record.region === region) && (!localBoard || record.localBoard === localBoard)).reduce((list, record) => list.some((item) => item.recName === record.recName) ? list : [...list, record], []), [records, region, localBoard]);
+  const boardOptions = useMemo(() => [...new Set(records.filter((record) => !region.length || region.includes(record.region)).map((record) => record.localBoard))].sort(), [records, region]);
+  const recOptions = useMemo(() => records.filter((record) => (!region.length || region.includes(record.region)) && (!localBoard.length || localBoard.includes(record.localBoard))).reduce((list, record) => list.some((item) => item.recName === record.recName) ? list : [...list, record], []), [records, region, localBoard]);
   const filtered = useMemo(() => {
     const searchText = query.toLowerCase();
     return records.filter((record) => {
       const matchesSearch = !searchText || (record.recName + ' ' + record.localBoard + ' ' + record.region).toLowerCase().includes(searchText);
-      return (!region || record.region === region)
-        && (!localBoard || record.localBoard === localBoard)
-        && (!recName || record.recName === recName)
-        && classMatches(classFilter, record.className)
+      return (!region.length || region.includes(record.region))
+        && (!localBoard.length || localBoard.includes(record.localBoard))
+        && (!recName.length || recName.includes(record.recName))
+        && (!classFilter.length || classFilter.some((value) => classMatches(value, record.className)))
         && matchesSearch;
     });
   }, [records, region, localBoard, recName, classFilter, query]);
@@ -595,9 +595,9 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
     const searchText = query.trim().toLowerCase();
     return records.filter((record) => {
       const matchesSearch = !searchText || (String(record.localBoard || '') + ' ' + String(record.region || '')).toLowerCase().includes(searchText);
-      return (!region || record.region === region)
-        && (!localBoard || record.localBoard === localBoard)
-        && classMatches(classFilter, record.className)
+      return (!region.length || region.includes(record.region))
+        && (!localBoard.length || localBoard.includes(record.localBoard))
+        && (!classFilter.length || classFilter.some((value) => classMatches(value, record.className)))
         && matchesSearch;
     });
   }, [records, region, localBoard, classFilter, query]);
@@ -783,15 +783,15 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
       {section==='red-flags' && <RedFlagsView records={records} />}
        {section==='rec-class' && <>
       <div className="access-detail-heading"><div><span className="eyebrow">REC-WISE DATA</span><h2>Quarterly enrolment by class</h2></div><span>{filtered.length.toLocaleString()} matching records</span></div>
-      <div className="classroom-filter-panel access-filters"><div className="classroom-location-selects"><label className="form-field">Region<select value={region} onChange={(event) => { setRegion(event.target.value); setLocalBoard(''); setRecName(''); setVisibleLimit(100); }}><option value="">All regions</option>{regions.map((value) => <option key={value}>{value}</option>)}</select></label><label className="form-field">Local Board<select value={localBoard} onChange={(event) => { setLocalBoard(event.target.value); setRecName(''); setVisibleLimit(100); }}><option value="">All local boards</option>{boardOptions.map((value) => <option key={value}>{value}</option>)}</select></label><label className="form-field">REC<select value={recName} onChange={(event) => { setRecName(event.target.value); setVisibleLimit(100); }}><option value="">All RECs</option>{recOptions.map((value) => <option key={value.recName}>{value.recName}</option>)}</select></label><label className="form-field">Class / group<select value={classFilter} onChange={(event) => { setClassFilter(event.target.value); setVisibleLimit(100); }}><option value="">All classes and groups</option>{CLASS_GROUPS.map((g) => <option key={g.label}>{g.label}</option>)}</select></label><label className="form-field">Search REC<input value={query} onChange={(event) => { setQuery(event.target.value); setVisibleLimit(100); }} placeholder="REC or board name" /></label></div></div>
+      <div className="classroom-filter-panel access-filters"><div className="classroom-location-selects"><label className="form-field">Region<select multiple size="3" value={region} onChange={(event) => { setRegion(Array.from(event.target.selectedOptions, (option) => option.value)); setLocalBoard([]); setRecName([]); setVisibleLimit(100); }}>{regions.map((value) => <option key={value}>{value}</option>)}</select></label><label className="form-field">Local Board<select multiple size="3" value={localBoard} onChange={(event) => { setLocalBoard(Array.from(event.target.selectedOptions, (option) => option.value)); setRecName([]); setVisibleLimit(100); }}>{boardOptions.map((value) => <option key={value}>{value}</option>)}</select></label><label className="form-field">REC<select multiple size="3" value={recName} onChange={(event) => { setRecName(Array.from(event.target.selectedOptions, (option) => option.value)); setVisibleLimit(100); }}>{recOptions.map((value) => <option key={value.recName}>{value.recName}</option>)}</select></label><label className="form-field">Class / group<select multiple size="3" value={classFilter} onChange={(event) => { setClassFilter(Array.from(event.target.selectedOptions, (option) => option.value)); setVisibleLimit(100); }}>{CLASS_GROUPS.map((g) => <option key={g.label}>{g.label}</option>)}</select></label><label className="form-field">Search REC<input value={query} onChange={(event) => { setQuery(event.target.value); setVisibleLimit(100); }} placeholder="REC or board name" /></label></div></div>
       <RecWiseView records={filtered} />
       </>}
       {section==='board-class' && <>
         <div className="access-detail-heading"><div><span className="eyebrow">LOCAL BOARD-WISE DATA</span><h2>Quarterly enrolment by class</h2></div><span>{filteredBoards.length.toLocaleString()} matching REC and class records</span></div>
         <div className="classroom-filter-panel access-filters"><div className="classroom-location-selects">
-          <label className="form-field">Region<select value={region} onChange={(event) => { setRegion(event.target.value); setLocalBoard(''); setVisibleLimit(100); }}><option value="">All regions</option>{regions.map((value) => <option key={value}>{value}</option>)}</select></label>
-          <label className="form-field">Local Board<select value={localBoard} onChange={(event) => { setLocalBoard(event.target.value); setVisibleLimit(100); }}><option value="">All local boards</option>{boardOptions.map((value) => <option key={value}>{value}</option>)}</select></label>
-          <label className="form-field">Class / group<select value={classFilter} onChange={(event) => { setClassFilter(event.target.value); setVisibleLimit(100); }}><option value="">All classes and groups</option>{CLASS_GROUPS.map((group) => <option key={group.label}>{group.label}</option>)}</select></label>
+          <label className="form-field">Region<select multiple size="3" value={region} onChange={(event) => { setRegion(Array.from(event.target.selectedOptions, (option) => option.value)); setLocalBoard([]); setRecName([]); setVisibleLimit(100); }}>{regions.map((value) => <option key={value}>{value}</option>)}</select></label>
+          <label className="form-field">Local Board<select multiple size="3" value={localBoard} onChange={(event) => { setLocalBoard(Array.from(event.target.selectedOptions, (option) => option.value)); setVisibleLimit(100); }}>{boardOptions.map((value) => <option key={value}>{value}</option>)}</select></label>
+          <label className="form-field">Class / group<select multiple size="3" value={classFilter} onChange={(event) => { setClassFilter(Array.from(event.target.selectedOptions, (option) => option.value)); setVisibleLimit(100); }}>{CLASS_GROUPS.map((group) => <option key={group.label}>{group.label}</option>)}</select></label>
           <label className="form-field">Search Local Board<input value={query} onChange={(event) => { setQuery(event.target.value); setVisibleLimit(100); }} placeholder="Local board or region" /></label>
         </div></div>
         <LocalBoardWiseView records={filteredBoards} />
