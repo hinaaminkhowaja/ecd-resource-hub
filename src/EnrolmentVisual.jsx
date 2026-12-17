@@ -18,23 +18,25 @@ function Spark({ values, bad }) {
   return <svg viewBox="0 0 86 30" width="86" height="30" role="img" aria-label="Achievement trend Q1 to Q4"><polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /><circle cx={last[0]} cy={last[1]} r="3" fill={color} /></svg>;
 }
 
-export default function EnrolmentVisual({ regionNames, getValue, getPreviousValue, getTarget, className, previousClass }) {
+export default function EnrolmentVisual({ regionNames, getValue, getPreviousValue, getComparisonValue, getTarget, className, previousClass }) {
   const [compare, setCompare] = useState(0);
   const rows = regionNames.filter((n) => n !== 'All Regions').map((name) => {
     const target = getTarget(name);
     const q = QS.map((f) => getValue(name, f));
     const ach = q.map((v) => (v !== null && target > 0 ? (v / target) * 100 : null));
     const base = previousClass ? getPreviousValue(name, 'enrollment2025') : null;
-    const pGap = q[3] !== null && base !== null && base !== undefined ? q[3] - base : null;
-    return { name, label: SHORT[name] || name, target, q, ach, base, pGap, pPct: pGap !== null && base > 0 ? (pGap / base) * 100 : null };
+    const comparisonQ4 = previousClass ? getComparisonValue(name, 'q4') : q[3];
+    const pGap = comparisonQ4 !== null && base !== null && base !== undefined ? comparisonQ4 - base : null;
+    return { name, label: SHORT[name] || name, target, q, ach, base, comparisonQ4, pGap, pPct: pGap !== null && base > 0 ? (pGap / base) * 100 : null };
   });
   const total = (() => {
     const scopedRegion = regionNames.length === 1 && regionNames[0] !== 'All Regions' ? regionNames[0] : 'All Regions';
     const target = getTarget(scopedRegion);
     const q = QS.map((f) => getValue(scopedRegion, f));
     const base = previousClass ? getPreviousValue(scopedRegion, 'enrollment2025') : null;
-    const pGap = q[3] !== null && base !== null && base !== undefined ? q[3] - base : null;
-    return { target, q, base, pGap, pPct: pGap !== null && base > 0 ? (pGap / base) * 100 : null, ach: q.map((v) => (v !== null && target > 0 ? (v / target) * 100 : null)), gap: q[3] !== null && target !== null ? q[3] - target : null };
+    const comparisonQ4 = previousClass ? getComparisonValue(scopedRegion, 'q4') : q[3];
+    const pGap = comparisonQ4 !== null && base !== null && base !== undefined ? comparisonQ4 - base : null;
+    return { target, q, base, comparisonQ4, pGap, pPct: pGap !== null && base > 0 ? (pGap / base) * 100 : null, ach: q.map((v) => (v !== null && target > 0 ? (v / target) * 100 : null)), gap: q[3] !== null && target !== null ? q[3] - target : null };
   })();
   if (!rows.length || total.q[3] === null) return null;
 
@@ -93,7 +95,7 @@ export default function EnrolmentVisual({ regionNames, getValue, getPreviousValu
       <h4>Previous class scorecard: {className} vs {previousClass}</h4>
       <div className="ev-kpis">
         <div><small>{previousClass} 2025 enrolment</small><b>{fmt(total.base)}</b><span>previous class baseline</span></div>
-        <div><small>{className} Q4 enrolment</small><b>{fmt(total.q[3])}</b><span>current year</span></div>
+        <div><small>{className} Q4 enrolment (excluding Ibtida)</small><b>{fmt(total.comparisonQ4)}</b><span>current year comparison group</span></div>
         <div><small>Gap vs previous class</small><b className={total.pGap < 0 ? 'ev-neg' : ''}>{signed(total.pGap)}</b><span>{spct(total.pPct)} of {previousClass}</span></div>
         <div><small>Regions below {previousClass}</small><b className={belowPrev ? 'ev-neg' : ''}>{belowPrev} of {prevRows.length}</b><span>Q4 under the baseline</span></div>
       </div>
@@ -104,7 +106,7 @@ export default function EnrolmentVisual({ regionNames, getValue, getPreviousValu
           return <div key={r.name} className="ev-div-row">
             <span className="ev-bar-name">{r.label}</span>
             <span className="ev-div-track"><span className="ev-div-axis" /><span className={'ev-div-fill ' + (r.pGap < 0 ? 'is-neg' : 'is-pos')} style={r.pGap < 0 ? { right: '50%', width: w + '%' } : { left: '50%', width: w + '%' }} /></span>
-            <span className={'ev-div-val ' + (r.pGap < 0 ? 'ev-neg' : '')}><b>{signed(r.pGap)}</b> ({spct(r.pPct)})<small>{fmt(r.base)} → {fmt(r.q[3])}</small></span>
+            <span className={'ev-div-val ' + (r.pGap < 0 ? 'ev-neg' : '')}><b>{signed(r.pGap)}</b> ({spct(r.pPct)})<small>{fmt(r.base)} → {fmt(r.comparisonQ4)}</small></span>
           </div>;
         })}</div>
         <p className="ev-note">Gap = Q4 {className} enrolment minus {previousClass} 2025 enrolment. Bar length shows the percentage gap. Red bars to the left mean fewer children than the previous class.</p>
