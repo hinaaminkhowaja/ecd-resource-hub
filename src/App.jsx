@@ -699,6 +699,7 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
           const getValue=(regionName,field)=>sumRowsField(classRows,regionName,field);
           const getPreviousValue=(regionName,field)=>sumRowsField(previousGroup?previousRows:classRows,regionName,field);
           const getGapValue=(regionName,field)=>{
+            if(field!=='q4Vs2025') return getValue(regionName,field);
             const current=getValue(regionName,'q4');
             const baseline=getPreviousValue(regionName,'enrollment2025');
             return current!==null&&baseline!==null?current-baseline:null;
