@@ -103,7 +103,7 @@ export default function RedFlagsView({ records, user }) {
   const [saveMessage, setSaveMessage] = useState('');
   const [reasonMessages, setReasonMessages] = useState({});
   const [savingReasonKey, setSavingReasonKey] = useState('');
-  const [savedReasonsOpen, setSavedReasonsOpen] = useState(false);
+  const [savedReasonsOpen, setSavedReasonsOpen] = useState(true);
   const [topTenOpen, setTopTenOpen] = useState(false);
   const [savedRegionFilter, setSavedRegionFilter] = useState('');
   const [savedBoardFilter, setSavedBoardFilter] = useState('');
