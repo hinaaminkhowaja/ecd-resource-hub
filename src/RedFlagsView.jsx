@@ -113,7 +113,7 @@ export default function RedFlagsView({ records, user }) {
   useEffect(() => {
     let active = true;
     async function loadAndMigrateReasons() {
-      const response = await fetch('/api/red-flags');
+      const response = await fetch('/api/red-flags', { credentials: 'include', cache: 'no-store' });
       if (!response.ok) throw new Error('Could not load saved reasons. Please sign in again.');
       const data = await response.json();
       let saved = data.reasons || {};
@@ -126,7 +126,7 @@ export default function RedFlagsView({ records, user }) {
           const rec = records.find((item) => String(item.recCode || item.recName || '').split('|')[0] === String(recCode));
           if (!rec || (user?.role !== 'ADMIN' && rec.region !== user?.region)) continue;
           const reason = { ...oldReason, region:rec.region, recName:rec.recName, recCode, localBoard:rec.localBoard || '', view:parts[0], classes:[rec.className].filter(Boolean) };
-          const migrated = await fetch('/api/red-flags', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key,reason}) });
+          const migrated = await fetch('/api/red-flags', { method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key,reason}) });
           if (migrated.ok) { const result=await migrated.json(); saved[key]=result.reason; delete remaining[key]; }
         }
         if (Object.keys(remaining).length) window.localStorage.setItem('ecd-resource-hub.red-flag-reasons',JSON.stringify(remaining));
@@ -147,15 +147,30 @@ export default function RedFlagsView({ records, user }) {
 
   async function saveReason(key, rec, classes) {
     const draft = { ...(reasons[key] || {}), ...(reasonDrafts[key] || {}), region:rec.region, recName:rec.recName, recCode:rec.recCode, localBoard:rec.localBoard || '', classes, view, name:(reasonDrafts[key] || {}).name || (reasons[key] || {}).name || '', designation:(reasonDrafts[key] || {}).designation || (reasons[key] || {}).designation || '' };
-    setSaveMessage('Saving…');
+    if (!String(draft.reason || '').trim() || !String(draft.name || '').trim() || !String(draft.designation || '').trim()) {
+      setSaveMessage('Please complete Reason / context, Name and Designation before saving.');
+      return;
+    }
+    setSaveMessage('Saving reason…');
     try {
-      const response = await fetch('/api/red-flags', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, reason: draft }) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Could not save the reason.');
+      const response = await fetch('/api/red-flags', {
+        method: 'POST',
+        credentials: 'include',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ key, reason: draft })
+      });
+      const raw = await response.text();
+      let result = {};
+      try { result = raw ? JSON.parse(raw) : {}; } catch { throw new Error('The server returned an unreadable response. Please refresh and try again.'); }
+      if (!response.ok) throw new Error(result.error || ('Save failed (HTTP ' + response.status + ').'));
+      if (!result.ok || !result.reason) throw new Error(result.error || 'The server did not confirm that the reason was saved.');
       setReasons((current) => ({ ...current, [key]: result.reason }));
       setReasonDrafts((current) => { const next = { ...current }; delete next[key]; return next; });
       setSaveMessage('Reason saved successfully. It is now visible below and available in the downloads.');
-    } catch (error) { setSaveMessage(error.message || 'Could not save the reason.'); }
+    } catch (error) {
+      setSaveMessage((error && error.message) || 'Could not save the reason. Please try again.');
+    }
   }
 
   async function deleteReason(key) {
