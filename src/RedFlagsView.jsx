@@ -233,7 +233,7 @@ export default function RedFlagsView({ records, user }) {
       const regionKey = e.r.region;
       const recKey = String(e.r.recCode || e.r.recName || 'unknown');
       grouped[regionKey] ||= {};
-      grouped[regionKey][recKey] ||= { recCode: recKey, recName: e.r.recName, localBoard: e.r.localBoard, variances: [], worstPct: e.pct, totalDrop: 0, zero: false };
+      grouped[regionKey][recKey] ||= { region: regionKey, recCode: recKey, recName: e.r.recName, localBoard: e.r.localBoard, variances: [], worstPct: e.pct, totalDrop: 0, zero: false };
       const rec = grouped[regionKey][recKey];
       rec.variances.push(e);
       rec.worstPct = Math.min(rec.worstPct, e.pct);
