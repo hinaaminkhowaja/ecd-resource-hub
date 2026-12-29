@@ -399,7 +399,7 @@ export async function handleApi(request, env) {
         const key = String(input.key || "").trim();
         const reason = input.reason;
         if (!key || !reason || !String(reason.reason || "").trim() || !String(reason.name || "").trim() || !String(reason.designation || "").trim()) return json({ error: "Complete the reason, name and designation." }, 400);
-        if (!isAdmin && user.region !== "All" && regionKey(reason.region) !== regionKey(user.region)) return json({ error: "You can only save reasons for your assigned region." }, 403);
+        if (!isAdmin && user.region !== "All" && regionKey(reason.region) !== regionKey(user.region)) return json({ error: "Region authorization mismatch. Login region: " + String(user.region || "(empty)") + " [" + regionKey(user.region) + "]; REC region: " + String(reason.region || "(empty)") + " [" + regionKey(reason.region) + "].", diagnostic: { email: user.email, assignedRegion: user.region || "", recRegion: reason.region || "", assignedRegionKey: regionKey(user.region), recRegionKey: regionKey(reason.region), api: "worker-red-flags-v2" } }, 403);
         const saved = { ...reason, region: isAdmin || user.region === "All" ? String(reason.region || "").trim() : user.region, submittedBy: user.email, updatedAt: new Date().toISOString() };
         await env.DB.prepare("INSERT INTO red_flag_reasons(flag_key,region,reason_json,updated_at) VALUES(?,?,?,?) ON CONFLICT(flag_key) DO UPDATE SET region=excluded.region,reason_json=excluded.reason_json,updated_at=excluded.updated_at")
           .bind(key, saved.region, JSON.stringify(saved), saved.updatedAt).run();
