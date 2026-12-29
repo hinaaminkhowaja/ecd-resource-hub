@@ -315,7 +315,7 @@ function App({ user, onLogout }) {
         </section>
 
         {panel === 'classrooms' && <DataPanel title="Classroom Data" storageKey="ecd-resource-hub.classroom-data" showRecClassFilters sourceRecords={ibtidaClassroomRecords} accessRecords={accessEnrollmentData?.records || []} />}
-        {panel === 'access' && <AccessEnrollmentPanel assignedRegion={user?.role === 'ADMIN' || user?.region === 'All' ? '' : user?.region || ''} data={accessEnrollmentData ? { ...accessEnrollmentData, records: accessEnrollmentData.records.filter((record) => user?.role === 'ADMIN' || user?.region === 'All' || record.region === user?.region), regions: user?.role === 'ADMIN' || user?.region === 'All' ? accessEnrollmentData.regions : accessEnrollmentData.regions.filter((item) => item.region === user?.region) } : accessEnrollmentData} />}
+        {panel === 'access' && <AccessEnrollmentPanel user={user} assignedRegion={user?.role === 'ADMIN' || user?.region === 'All' ? '' : user?.region || ''} data={accessEnrollmentData ? { ...accessEnrollmentData, records: accessEnrollmentData.records.filter((record) => user?.role === 'ADMIN' || user?.region === 'All' || record.region === user?.region), regions: user?.role === 'ADMIN' || user?.region === 'All' ? accessEnrollmentData.regions : accessEnrollmentData.regions.filter((item) => item.region === user?.region) } : accessEnrollmentData} />}
         {panel === 'users' && user?.role === 'ADMIN' && <AdminUsersView />}
         {panel === 'login-activity' && user?.role === 'ADMIN' && <LoginActivityView />}
 
@@ -489,7 +489,7 @@ function MultiCheckFilter({ label, values, options, onChange }) {
   </div>;
 }
 
-function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
+function AccessEnrollmentPanel({ data, user, assignedRegion = '' }) {
   const records = data?.records || [];
   const [section, setSection] = useState('overview');
   const [historyRecords, setHistoryRecords] = useState([]);
