@@ -327,18 +327,14 @@ export default function RedFlagsView({ records, user }) {
         <label>Assessment view<select value={savedViewFilter} onChange={(event) => { setSavedViewFilter(event.target.value); setSelectedSavedKey(''); }}><option value="">All views</option><option value="previous">Previous class gaps</option><option value="quarter">Quarter gaps</option></select></label>
         <label>Search saved reasons<input value={savedSearch} onChange={(event) => { setSavedSearch(event.target.value); setSelectedSavedKey(''); }} placeholder="Search REC, reason, name…" /></label>
       </div>
-      <label className="rf-saved-select-label">Select a saved reason
-        <select value={selectedSavedReason ? selectedSavedReason.key : ''} onChange={(event) => setSelectedSavedKey(event.target.value)}>
-          <option value="">Choose a saved reason…</option>
-          {filteredSavedReasons.map((item) => <option key={item.key} value={item.key}>{item.recName || item.recCode} · {regionName(item.region || '')} · {item.view === 'previous' ? 'Previous class gaps' : 'Quarter gaps'}</option>)}
-        </select>
-      </label>
-      {selectedSavedReason ? <div className="rf-saved-selected">
-        <div><b>{selectedSavedReason.recName || selectedSavedReason.recCode}</b><span>{regionName(selectedSavedReason.region || '')} · {selectedSavedReason.localBoard || 'Local Board not specified'} · {selectedSavedReason.view === 'previous' ? 'Previous class gaps' : 'Quarter gaps'}</span></div>
-        <p>{selectedSavedReason.reason || 'No reason text recorded.'}</p>
-        <small>Added by {selectedSavedReason.name || '—'} · {selectedSavedReason.designation || '—'} · {selectedSavedReason.updatedAt ? new Date(selectedSavedReason.updatedAt).toLocaleString() : ''}</small>
-        <div className="rf-saved-selected-actions"><button type="button" onClick={() => viewSavedReason(selectedSavedReason)}>View REC in red flags</button><button type="button" className="is-delete" onClick={() => deleteReason(selectedSavedReason.key)}>Delete reason</button></div>
-      </div> : <p className="rf-saved-empty">{reasonRows.length ? 'Choose a saved reason above to view it, open its REC record, or delete it.' : 'No reasons have been saved yet.'}</p>}
+      <div className="rf-saved-reason-list">
+        {filteredSavedReasons.length ? filteredSavedReasons.map((item) => <article className="rf-saved-selected" key={item.key}>
+          <div><b>{item.recName || item.recCode}</b><span>{regionName(item.region || '')} · {item.localBoard || 'Local Board not specified'} · {item.view === 'previous' ? 'Previous class gaps' : 'Quarter gaps'}</span></div>
+          <p>{item.reason || 'No reason text recorded.'}</p>
+          <small>Added by {item.name || '—'} · {item.designation || '—'} · {item.updatedAt ? new Date(item.updatedAt).toLocaleString() : ''}</small>
+          <div className="rf-saved-selected-actions"><button type="button" onClick={() => viewSavedReason(item)}>View REC in red flags</button><button type="button" className="is-delete" onClick={() => deleteReason(item.key)}>Delete reason</button></div>
+        </article>) : <p className="rf-saved-empty">{reasonRows.length ? 'No saved reasons match these filters.' : 'No reasons have been saved yet.'}</p>}
+      </div>
     </section>}
     <div className="rf-views" role="group" aria-label="Red flag view">
       <button type="button" className={view === 'previous' ? 'active' : ''} onClick={() => setView('previous')}><b>Previous class gaps</b><span>{prevEntries.length.toLocaleString()} RECs flagged</span></button>
