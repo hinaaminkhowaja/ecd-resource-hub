@@ -101,6 +101,8 @@ export default function RedFlagsView({ records, user }) {
   const [reasons, setReasons] = useState({});
   const [reasonDrafts, setReasonDrafts] = useState({});
   const [saveMessage, setSaveMessage] = useState('');
+  const [reasonMessages, setReasonMessages] = useState({});
+  const [savingReasonKey, setSavingReasonKey] = useState('');
   const [savedReasonsOpen, setSavedReasonsOpen] = useState(false);
   const [topTenOpen, setTopTenOpen] = useState(false);
   const [savedRegionFilter, setSavedRegionFilter] = useState('');
@@ -148,10 +150,14 @@ export default function RedFlagsView({ records, user }) {
   async function saveReason(key, rec, classes) {
     const draft = { ...(reasons[key] || {}), ...(reasonDrafts[key] || {}), region:rec.region, recName:rec.recName, recCode:rec.recCode, localBoard:rec.localBoard || '', classes, view, name:(reasonDrafts[key] || {}).name || (reasons[key] || {}).name || '', designation:(reasonDrafts[key] || {}).designation || (reasons[key] || {}).designation || '' };
     if (!String(draft.reason || '').trim() || !String(draft.name || '').trim() || !String(draft.designation || '').trim()) {
-      setSaveMessage('Please complete Reason / context, Name and Designation before saving.');
+      const message = 'Please complete Reason / context, Name and Designation before saving.';
+      setSaveMessage(message);
+      setReasonMessages((current) => ({ ...current, [key]: message }));
       return;
     }
+    setSavingReasonKey(key);
     setSaveMessage('Saving reason…');
+    setReasonMessages((current) => ({ ...current, [key]: 'Saving reason…' }));
     try {
       const response = await fetch('/api/red-flags', { method: 'POST', credentials: 'include', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify({ key, reason: draft }) });
       const raw = await response.text();
@@ -161,8 +167,16 @@ export default function RedFlagsView({ records, user }) {
       if (!result.ok || !result.reason) throw new Error(result.error || 'The server did not confirm that the reason was saved.');
       setReasons((current) => ({ ...current, [key]: result.reason }));
       setReasonDrafts((current) => { const next = { ...current }; delete next[key]; return next; });
-      setSaveMessage('Reason saved successfully. It is now visible below and available in the downloads.');
-    } catch (error) { setSaveMessage((error && error.message) || 'Could not save the reason. Please try again.'); }
+      const message = 'Reason saved successfully. It is now visible below and available in the downloads.';
+      setSaveMessage(message);
+      setReasonMessages((current) => ({ ...current, [key]: message }));
+    } catch (error) {
+      const message = (error && error.message) || 'Could not save the reason. Please try again.';
+      setSaveMessage(message);
+      setReasonMessages((current) => ({ ...current, [key]: message }));
+    } finally {
+      setSavingReasonKey((current) => current === key ? '' : current);
+    }
   }
   async function deleteReason(key) {
     const saved = reasons[key];
@@ -404,7 +418,8 @@ export default function RedFlagsView({ records, user }) {
                     <label>Name<input value={(reasonDrafts[reasonKey] || savedReason || {}).name || ''} onChange={(event) => updateReasonDraft(reasonKey, 'name', event.target.value)} placeholder="Name of person adding the reason" /></label>
                     <label>Designation<input value={(reasonDrafts[reasonKey] || savedReason || {}).designation || ''} onChange={(event) => updateReasonDraft(reasonKey, 'designation', event.target.value)} placeholder="e.g. REC In-charge, LB Coordinator" /></label>
                   </div>
-                  <div className="rf-reason-actions"><button type="button" disabled={!((reasonDrafts[reasonKey] || savedReason || {}).reason || '').trim() || !((reasonDrafts[reasonKey] || savedReason || {}).name || '').trim() || !((reasonDrafts[reasonKey] || savedReason || {}).designation || '').trim()} onClick={() => saveReason(reasonKey, rec, rec.variances.map((entry) => entry.r.className))}>{savedReason ? 'Save updated reason' : 'Save reason'}</button></div>
+                  <div className="rf-reason-actions"><button type="button" disabled={savingReasonKey === reasonKey} onClick={() => saveReason(reasonKey, rec, rec.variances.map((entry) => entry.r.className))}>{savingReasonKey === reasonKey ? 'Saving…' : savedReason ? 'Save updated reason' : 'Save reason'}</button></div>
+                  {reasonMessages[reasonKey] && <p className="ra-foot" role="status" aria-live="polite">{reasonMessages[reasonKey]}</p>}
                 </div>
               </div>
             </li>;
