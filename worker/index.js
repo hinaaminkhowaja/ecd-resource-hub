@@ -37,7 +37,7 @@ async function requireUser(request, env) {
   const user = await currentUser(request, env);
   return user;
 }
-function regionKey(value) { return String(value || "").trim().replace(/_\\d+$/, "").replace(/_/g, " ").replace(/\\s+/g, " ").toLowerCase(); }
+function regionKey(value) { return String(value || "").trim().replace(/_\d+$/, "").replace(/_/g, " ").replace(/\s+/g, " ").toLowerCase(); }
 function validEmail(value) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value); }
 async function ensureLoginActivityTable(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS login_activity (
