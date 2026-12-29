@@ -187,7 +187,7 @@ async function handle(request, response) {
     if (!user) return;
     if (request.method === 'GET') {
       const all = await readJsonFile(reasonsPath,{});
-      const reasons = user.role === 'ADMIN' || user.region === 'All' ? all : Object.fromEntries(Object.entries(all).filter(([,reason]) => reason.region === user.region));
+      const reasons = user.role === 'ADMIN' || user.region === 'All' ? all : Object.fromEntries(Object.entries(all).filter(([,reason]) => regionKey(reason.region) === regionKey(user.region)));
       send(response,200,{reasons});
       return;
     }
