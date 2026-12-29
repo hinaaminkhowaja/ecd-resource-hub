@@ -390,7 +390,7 @@ export async function handleApi(request, env) {
         const reasons = {};
         for (const row of results) {
           const reason = JSON.parse(row.reason_json);
-          if (isAdmin || user.region === "All" || reason.region === user.region) reasons[row.flag_key] = reason;
+          if (isAdmin || user.region === "All" || regionKey(reason.region) === regionKey(user.region)) reasons[row.flag_key] = reason;
         }
         return json({ reasons });
       }
@@ -411,7 +411,7 @@ export async function handleApi(request, env) {
         if (!key) return json({ error: "Select a saved reason to delete." }, 400);
         const existing = await env.DB.prepare("SELECT region,reason_json FROM red_flag_reasons WHERE flag_key=?").bind(key).first();
         if (!existing) return json({ error: "This saved reason no longer exists." }, 404);
-        if (!isAdmin && user.region !== "All" && existing.region !== user.region) {
+        if (!isAdmin && user.region !== "All" && regionKey(existing.region) !== regionKey(user.region)) {
           return json({ error: "You can only delete reasons in your assigned region." }, 403);
         }
         await env.DB.prepare("DELETE FROM red_flag_reasons WHERE flag_key=?").bind(key).run();
