@@ -153,13 +153,7 @@ export default function RedFlagsView({ records, user }) {
     }
     setSaveMessage('Saving reason…');
     try {
-      const response = await fetch('/api/red-flags', {
-        method: 'POST',
-        credentials: 'include',
-        cache: 'no-store',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({ key, reason: draft })
-      });
+      const response = await fetch('/api/red-flags', { method: 'POST', credentials: 'include', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify({ key, reason: draft }) });
       const raw = await response.text();
       let result = {};
       try { result = raw ? JSON.parse(raw) : {}; } catch { throw new Error('The server returned an unreadable response. Please refresh and try again.'); }
@@ -168,11 +162,8 @@ export default function RedFlagsView({ records, user }) {
       setReasons((current) => ({ ...current, [key]: result.reason }));
       setReasonDrafts((current) => { const next = { ...current }; delete next[key]; return next; });
       setSaveMessage('Reason saved successfully. It is now visible below and available in the downloads.');
-    } catch (error) {
-      setSaveMessage((error && error.message) || 'Could not save the reason. Please try again.');
-    }
+    } catch (error) { setSaveMessage((error && error.message) || 'Could not save the reason. Please try again.'); }
   }
-
   async function deleteReason(key) {
     const saved = reasons[key];
     if (!saved) return;
