@@ -197,7 +197,7 @@ async function handle(request, response) {
         const key = String(body.key || '').trim();
         const reason = body.reason;
         if (!key || !reason || !String(reason.reason || '').trim() || !String(reason.name || '').trim() || !String(reason.designation || '').trim()) { send(response,400,{error:'Complete the reason, name and designation.'}); return; }
-        if (user.role !== 'ADMIN' && user.region !== 'All' && regionKey(reason.region) !== regionKey(user.region)) { send(response,403,{error:'You can only save reasons for your assigned region.'}); return; }
+        if (user.role !== 'ADMIN' && user.region !== 'All' && regionKey(reason.region) !== regionKey(user.region)) { send(response,403,{error:'Region authorization mismatch. Login region: ' + String(user.region || '(empty)') + ' [' + regionKey(user.region) + ']; REC region: ' + String(reason.region || '(empty)') + ' [' + regionKey(reason.region) + '].',diagnostic:{email:user.email,assignedRegion:user.region || '',recRegion:reason.region || '',assignedRegionKey:regionKey(user.region),recRegionKey:regionKey(reason.region),api:'local-red-flags-v2'}}); return; }
         const reasons = await readJsonFile(reasonsPath,{});
         reasons[key] = { ...reason, region:user.role === 'ADMIN' || user.region === 'All' ? String(reason.region || '').trim() : user.region, submittedBy:user.email, updatedAt:new Date().toISOString() };
         await writeJsonFile(reasonsPath,reasons);
