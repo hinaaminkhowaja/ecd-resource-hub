@@ -37,7 +37,7 @@ async function requireUser(request, env) {
   const user = await currentUser(request, env);
   return user;
 }
-function regionKey(value) { return String(value || "").trim().replace(/_\d+$/, "").replace(/_/g, " ").replace(/\s+/g, " ").toLowerCase(); }
+function regionKey(value) { const raw = String(value || "").trim(); const aliases = { "1|SO":"southern", "2|CE":"central", "3|UC":"upper chitral", "4|LC":"lower chitral", "5|GY":"gupis-yasin", "6|IP":"ishkoman-puniyal", "7|HZ":"hunza", "8|GL":"gilgit" }; const key = raw.toLowerCase(); return aliases[key] || raw.replace(/_\d+$/, "").replace(/_/g, " ").replace(/\s+/g, " ").trim().toLowerCase(); }
 function validEmail(value) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value); }
 async function ensureLoginActivityTable(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS login_activity (
