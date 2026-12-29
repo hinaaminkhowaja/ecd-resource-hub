@@ -801,7 +801,7 @@ function AccessEnrollmentPanel({ data, assignedRegion = '' }) {
         <p className="access-variance-note">Previous-class comparison: Nursery vs Ibtida, KG I vs Nursery, and KG II vs KG I. 2022–23 has no preceding-year baseline in the available historical data; Ibtida has no preceding ECED class.</p>
       </section>}
       </>}
-      {section==='red-flags' && <RedFlagsView records={records} />}
+      {section==='red-flags' && <RedFlagsView records={records} user={user} />}
        {section==='rec-class' && <>
       <div className="access-detail-heading"><div><span className="eyebrow">REC-WISE DATA</span><h2>Quarterly enrolment by class</h2></div><span>{filtered.length.toLocaleString()} matching records</span></div>
       <div className="classroom-filter-panel access-filters"><div className="classroom-location-selects"><MultiCheckFilter label="Region" values={region} options={regions} onChange={(next) => { setRegion(next); setLocalBoard([]); setRecName([]); setVisibleLimit(100); }} /><MultiCheckFilter label="Local Board" values={localBoard} options={boardOptions} onChange={(next) => { setLocalBoard(next); setRecName([]); setVisibleLimit(100); }} /><MultiCheckFilter label="REC" values={recName} options={recOptions.map((value) => value.recName)} onChange={(next) => { setRecName(next);  setVisibleLimit(100); }} /><MultiCheckFilter label="Class / group" values={classFilter} options={CLASS_GROUPS.map((group) => group.label)} onChange={(next) => { setClassFilter(next);  setVisibleLimit(100); }} /><label className="form-field">Search REC<input value={query} onChange={(event) => { setQuery(event.target.value); setVisibleLimit(100); }} placeholder="REC or board name" /></label></div></div>
