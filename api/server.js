@@ -12,7 +12,7 @@ const usersPath = path.join(storeDirectory, 'users.json');
 const sessionsPath = path.join(storeDirectory, 'sessions.json');
 const port = Number(process.env.API_PORT || 3001);
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
-function regionKey(value) { return String(value || '').trim().replace(/_\d+$/, '').replace(/_/g, ' ').replace(/\s+/g, ' ').toLowerCase(); }
+function regionKey(value) { const raw = String(value || '').trim(); const aliases = { '1|SO':'southern', '2|CE':'central', '3|UC':'upper chitral', '4|LC':'lower chitral', '5|GY':'gupis-yasin', '6|IP':'ishkoman-puniyal', '7|HZ':'hunza', '8|GL':'gilgit' }; const key = raw.toLowerCase(); return aliases[key] || raw.replace(/_\d+$/, '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase(); }
 
 async function readJsonFile(file, fallback) {
   try { return JSON.parse(await readFile(file, 'utf8')); } catch { return fallback; }
