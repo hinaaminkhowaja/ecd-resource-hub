@@ -12,6 +12,7 @@ const usersPath = path.join(storeDirectory, 'users.json');
 const sessionsPath = path.join(storeDirectory, 'sessions.json');
 const port = Number(process.env.API_PORT || 3001);
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
+function regionKey(value) { return String(value || '').trim().replace(/_\d+$/, '').replace(/_/g, ' ').replace(/\s+/g, ' ').toLowerCase(); }
 
 async function readJsonFile(file, fallback) {
   try { return JSON.parse(await readFile(file, 'utf8')); } catch { return fallback; }
