@@ -397,8 +397,33 @@ export default function RedFlagsView({ records, user }) {
             <ol>{boardRecs.map((rec) => {
             const i = items.indexOf(rec);
             const reasonKey = [view, rec.recCode, 'REC'].join('::');
-            const savedReason = reasons[reasonKey];
-            const previousClassReasons = rec.variances.map((e) => ({ className: e.r.className, detail: reasons[[view, e.r.recCode, e.r.classCode || e.r.className].join('::')] })).filter((item) => item.detail);
+            const normalizeRecCode = (value) => String(value || '').split('|')[0].trim().toLowerCase();
+            const findSavedReason = (targetCode, classKeyPart = '') => {
+              const exactKey = classKeyPart
+                ? [view, targetCode, classKeyPart].join('::')
+                : [view, targetCode, 'REC'].join('::');
+              if (reasons[exactKey]) return reasons[exactKey];
+              const match = Object.entries(reasons).find(([savedKey, item]) => {
+                const parts = String(savedKey).split('::');
+                const savedCode = item.recCode || parts[1] || '';
+                const savedView = item.view || parts[0] || '';
+                const savedRegion = item.region || '';
+                const savedClass = parts[2] || '';
+                const isRightRecord = normalizeRecCode(savedCode) === normalizeRecCode(targetCode);
+                const isRightRegion = !savedRegion || savedRegion === rg;
+                const isRightView = savedView === view;
+                const isRightClass = classKeyPart
+                  ? savedClass === classKeyPart || item.className === classKeyPart
+                  : savedClass === 'REC' || !savedClass;
+                return isRightRecord && isRightRegion && isRightView && isRightClass && String(item.reason || '').trim();
+              });
+              return match ? match[1] : null;
+            };
+            const savedReason = findSavedReason(rec.recCode);
+            const previousClassReasons = rec.variances.map((e) => ({
+              className: e.r.className,
+              detail: findSavedReason(e.r.recCode, e.r.classCode || e.r.className)
+            })).filter((item) => item.detail);
             return <li id={'rf-rec-' + encodeURIComponent(String(rec.recCode))} key={rec.recCode} className={rec.zero ? 'is-critical' : ''}>
               <span className="rf-rank">{i + 1}</span>
               <div className="rf-main">
