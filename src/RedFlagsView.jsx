@@ -269,10 +269,23 @@ export default function RedFlagsView({ records, user }) {
       const selected = selectBalancedTopTen(byRegion[rg] || []);
       selected.forEach((rec, index) => {
         const reasonKey = [view, rec.recCode, 'REC'].join('::');
-        const savedReason = reasons[reasonKey] || {};
+        // Match the saved REC reason by its metadata as well as its key. This
+        // keeps reasons visible in the table/export if an older saved key differs.
+        const savedReason = reasons[reasonKey] || Object.values(reasons).find((item) =>
+          String(item.recCode || '').trim() === String(rec.recCode || '').trim()
+          && (!item.region || item.region === rg)
+          && (item.view || view) === view
+          && String(item.reason || '').trim()
+        ) || {};
         const classReasons = rec.variances.map((entry) => {
-          const legacy = reasons[[view, entry.r.recCode, entry.r.classCode || entry.r.className].join('::')];
-          return legacy ? entry.r.className + ': ' + legacy.reason : '';
+          const classKey = [view, entry.r.recCode, entry.r.classCode || entry.r.className].join('::');
+          const legacy = reasons[classKey] || Object.values(reasons).find((item) =>
+            String(item.recCode || '').trim() === String(entry.r.recCode || '').trim()
+            && (!item.region || item.region === rg)
+            && (item.view || view) === view
+            && String(item.reason || '').trim()
+          );
+          return legacy && legacy !== savedReason ? entry.r.className + ': ' + legacy.reason : '';
         }).filter(Boolean);
         rows.push({
           Region: regionName(rg),
