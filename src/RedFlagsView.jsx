@@ -268,23 +268,27 @@ export default function RedFlagsView({ records, user }) {
     shownRegions.forEach((rg) => {
       const selected = selectBalancedTopTen(byRegion[rg] || []);
       selected.forEach((rec, index) => {
+        const normalizedCode = (value) => String(value || '').split('|')[0].trim().toLowerCase();
+        const reasonMatchesRec = ([savedKey, item], targetCode, targetRegion) => {
+          const keyParts = String(savedKey || '').split('::');
+          const savedCode = item.recCode || keyParts[1] || '';
+          const savedView = item.view || keyParts[0] || '';
+          const savedRegion = item.region || '';
+          return normalizedCode(savedCode) === normalizedCode(targetCode)
+            && (!savedRegion || savedRegion === targetRegion)
+            && savedView === view
+            && String(item.reason || '').trim();
+        };
         const reasonKey = [view, rec.recCode, 'REC'].join('::');
-        // Match the saved REC reason by its metadata as well as its key. This
-        // keeps reasons visible in the table/export if an older saved key differs.
-        const savedReason = reasons[reasonKey] || Object.values(reasons).find((item) =>
-          String(item.recCode || '').trim() === String(rec.recCode || '').trim()
-          && (!item.region || item.region === rg)
-          && (item.view || view) === view
-          && String(item.reason || '').trim()
-        ) || {};
+        // Resolve by exact key first, then saved metadata, then the REC code
+        // embedded in older keys (which may not have metadata fields).
+        const savedReason = reasons[reasonKey]
+          || Object.entries(reasons).find((entry) => reasonMatchesRec(entry, rec.recCode, rg))?.[1]
+          || {};
         const classReasons = rec.variances.map((entry) => {
           const classKey = [view, entry.r.recCode, entry.r.classCode || entry.r.className].join('::');
-          const legacy = reasons[classKey] || Object.values(reasons).find((item) =>
-            String(item.recCode || '').trim() === String(entry.r.recCode || '').trim()
-            && (!item.region || item.region === rg)
-            && (item.view || view) === view
-            && String(item.reason || '').trim()
-          );
+          const legacy = reasons[classKey]
+            || Object.entries(reasons).find((savedEntry) => reasonMatchesRec(savedEntry, entry.r.recCode, rg))?.[1];
           return legacy && legacy !== savedReason ? entry.r.className + ': ' + legacy.reason : '';
         }).filter(Boolean);
         rows.push({
